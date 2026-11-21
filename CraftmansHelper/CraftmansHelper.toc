@@ -38,6 +38,7 @@ Hearth.lua
 Teleports.lua
 ShortestPath.lua
 Route.lua
+RouteExtras.lua
 Tooltips.lua
 Tutorial.lua
 RecipeMarks.lua

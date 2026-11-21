@@ -70,6 +70,7 @@ local defaults = {
         useMoonglade = true,       -- ... the druids' Teleport: Moonglade
         useEngineering = false,    -- ... the engineering transporters (they can misfire, so off by default)
         useShortestPath = true,    -- Shortest Path Forever guides routes when it's installed (ShortestPath.lua)
+        routeExtras = true,        -- after planning, list writs for sale that are delivered along the route
     },
     char = {
         -- [questID] = server time of the daily reset after which the completion expires.

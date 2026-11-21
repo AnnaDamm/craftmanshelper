@@ -273,10 +273,50 @@ local function Edges(graph, u, visit)
     end
 end
 
+-- Calls visit(v, seconds, kind) for every edge into node u (from v), for searches run backwards:
+-- the same edges as Edges, the other way round.
+local function EdgesInto(graph, u, visit)
+    if not graph.incoming then
+        graph.incoming = {}
+        for _, w in ipairs(graph.nodes) do
+            for _, link in ipairs(w.links or {}) do
+                local list = graph.incoming[link.to] or {}
+                graph.incoming[link.to] = list
+                table.insert(list, { from = w, seconds = link.seconds, kind = link.kind })
+            end
+        end
+    end
+    for _, v in ipairs(graph.nodes) do
+        if v ~= u then
+            if Travel.CanRide(graph, v, u) then
+                visit(v, Travel.WalkSeconds(graph, v, u), u.kind == "crossing" and "cross" or "walk")
+            else
+                visit(v, Travel.FALLBACK_SECONDS, "travel")
+            end
+            if v.kind == "flight" and u.kind == "flight" and v.instance == u.instance then
+                local s = Travel.FlySeconds(v, u)
+                if s then visit(v, s, "fly") end
+            end
+        end
+    end
+    for _, link in ipairs(graph.incoming[u] or {}) do visit(link.from, link.seconds, link.kind) end
+    -- A teleport's arrival can be reached from every other node.
+    for _, a in ipairs(graph.arrivals or {}) do
+        if a == u then
+            for _, v in ipairs(graph.nodes) do
+                if v ~= u then visit(v, Travel.TELEPORT_SECONDS, "teleport") end
+            end
+        end
+    end
+end
+
 -- Shortest travel times from `source` to every node: { seconds = {[index] = s}, via = {[index] = edge} }.
-function Travel.Search(graph, source)
+-- reverse: travel times from every node to `source` instead (no directions).
+-- guessed[index] = how many "travel to ..." fallbacks the quickest way includes: links that
+-- aren't known and are only a 15-minute guess each.
+function Travel.Search(graph, source, reverse)
     local n = #graph.nodes
-    local seconds, via, done = {}, {}, {}
+    local seconds, via, done, guessed = {}, {}, {}, {}
     for i = 1, n do seconds[i] = huge end
     seconds[source.gi] = 0
     for _ = 1, n do
@@ -287,15 +327,17 @@ function Travel.Search(graph, source)
         if not u then break end
         done[u] = true
         local from = graph.nodes[u]
-        Edges(graph, from, function(v, s, kind)
+        local edges = reverse and EdgesInto or Edges
+        edges(graph, from, function(v, s, kind)
             local total = best + s
             if total < seconds[v.gi] - 1e-9 then
                 seconds[v.gi] = total
                 via[v.gi] = { from = from, kind = kind, seconds = s }
+                guessed[v.gi] = (guessed[u] or 0) + (kind == "travel" and 1 or 0)
             end
         end)
     end
-    return { seconds = seconds, via = via, source = source }
+    return { seconds = seconds, via = via, source = source, guessed = guessed }
 end
 
 -- Steps from the search's source to `target`: { { kind, from, to, seconds }, ... }.

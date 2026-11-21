@@ -862,6 +862,8 @@ local function AddStateList(parent, title, list, note)
     end
 end
 
+local AddRouteExtras -- below the Buy Writs tab, whose tooltip it shares
+
 function UI:BuildRoute(container)
     container:SetLayout("Flow")
     local Route = CH.Route
@@ -1012,6 +1014,8 @@ function UI:BuildRoute(container)
         end
     end
 
+    AddRouteExtras(scroll, route)
+
     AddStateList(scroll, "No location yet", route.unroutable,
         "These turn-ins aren't in the addon's data yet. Accepted writs show their spot on your world map.")
     AddStateList(scroll, "Not friendly to your faction", route.excluded,
@@ -1143,8 +1147,8 @@ local function ShowBuyTooltip(widget, e)
     local k = PlaceKeys(e.writID)
     GameTooltip:AddDoubleLine("Deliver to", k.npcLabel, 1, 0.82, 0, 1, 1, 1)
     local itemLabel = ItemName(w.item, w.name) .. " x" .. w.count
-    GameTooltip:AddDoubleLine(itemLabel, e.itemCost and ns.FormatMoneyIcons(e.itemCost) or "no price",
-        1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(itemLabel, e.haveItems and "in your bags"
+        or (e.itemCost and ns.FormatMoneyIcons(e.itemCost) or "no price"), 1, 0.82, 0, 1, 1, 1)
     if e.cost then
         GameTooltip:AddDoubleLine("Total", ns.FormatMoneyIcons(e.cost), 1, 0.82, 0, 1, 1, 1)
         if e.cashback > 0 then
@@ -1636,6 +1640,66 @@ function UI:BuildCrates(container)
 end
 
 ---------------------------------------------------------------------------
+-- Route tab: writs worth buying for the route (route.extras, RouteExtras.lua)
+---------------------------------------------------------------------------
+
+local MAX_EXTRAS = 15
+
+local function DetourText(x)
+    if x.stop then return C(COLOR.ready, string.format("at stop %d", x.stop.index or 0)) end
+    if x.detour < 30 then return C(COLOR.ready, "on the way") end
+    return C(COLOR.inbags, string.format("+%d min", math.max(1, math.floor(x.detour / 60 + 0.5))))
+end
+
+AddRouteExtras = function(parent, route)
+    local list = route.extras
+    if not (list and #list > 0) then return end
+    AddHeading(parent, "Worth buying for this route")
+    AddLabel(parent, C(COLOR.dim, string.format("Writs for sale on the Auction House that are delivered at a " ..
+        "stop on this route, or at most %d min out of the way. Price = the writ plus the items it asks for " ..
+        "(just the writ when you have the items). Shift-click to link the writ, e.g. into the Auction House search.",
+        math.floor(ns.RouteExtras.DETOUR_LIMIT / 60))), GameFontHighlightSmall)
+    local bought = 0
+    for i, x in ipairs(list) do
+        if i > MAX_EXTRAS then
+            AddLabel(parent, C(COLOR.dim, string.format("      +%d more", #list - MAX_EXTRAS)), GameFontHighlightSmall)
+            break
+        end
+        local e, w = x.e, ns.Writs[x.writID]
+        local s = CH.Tracker:GetState(x.writID)
+        local name = ItemName(w.item, w.name)
+        if w.count > 1 then name = name .. " x" .. w.count end
+        local price = e.cost and ns.FormatMoneyIcons(e.cost) or (ns.FormatMoneyIcons(e.writPrice) .. " + ?")
+        local value = e.cost and (ns.FormatRepPerGold(e.repPerGold) .. " rep/g") or "no item price"
+        local text
+        if s.status ~= STATUS.AVAILABLE then
+            bought = bought + 1
+            text = C(COLOR.done, string.format("%s - %s  you have it now", name, x.name or "?"))
+        else
+            text = string.format("%s  %s - %s, %s: %s.  %s, %s%s", name, C(COLOR.dim, ns.TIER_NAMES[w.tier]),
+                x.name or "?", x.zoneName or "?", DetourText(x), price, C(COLOR.ready, value),
+                e.haveItems and C(COLOR.dim, "  (you have the items)") or "")
+        end
+        local row = AceGUI:Create("InteractiveLabel")
+        row:SetFullWidth(true)
+        row:SetFontObject(GameFontHighlightSmall)
+        row:SetText("   " .. text)
+        row:SetCallback("OnEnter", function(widget) ShowBuyTooltip(widget, e) end)
+        row:SetCallback("OnLeave", function() GameTooltip:Hide() end)
+        row:SetCallback("OnClick", function()
+            if IsModifiedClick("CHATLINK") then
+                local _, link = C_Item.GetItemInfo(x.writID)
+                if link then InsertLink(link) end
+            end
+        end)
+        parent:AddChild(row)
+    end
+    if bought > 0 then
+        AddLabel(parent, C(COLOR.inbags, "Bought some of these? Re-plan the route to add them."), GameFontHighlightSmall)
+    end
+end
+
+---------------------------------------------------------------------------
 -- Tab: Settings
 ---------------------------------------------------------------------------
 
@@ -1815,6 +1879,10 @@ function UI:BuildSettings(container)
     AddLabel(scroll, spot and C(COLOR.dim, "Hearthstone: " .. spot.name .. " (location learned).")
         or C(COLOR.inbags, "Hearthstone location not learned yet: use your Hearthstone once, or set it at an innkeeper."),
         GameFontHighlightSmall)
+    AddCheckBox(scroll, "Suggest writs to buy along the route",
+        "After planning, the Route tab lists writs for sale on the Auction House that are delivered at a stop " ..
+        "on the route or close to it. Needs prices from Auctionator or TradeSkillMaster.",
+        db.routeExtras, function(v) db.routeExtras = v end)
     local fp = CH.FlightPaths:Count()
     AddLabel(scroll, fp > 0 and C(COLOR.dim, string.format("Flight paths known: %d.", fp))
         or C(COLOR.inbags, "No flight paths learned yet: open a flight master's map once on each continent."),
