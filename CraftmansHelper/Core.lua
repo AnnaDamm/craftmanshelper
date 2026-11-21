@@ -50,6 +50,7 @@ local defaults = {
         pouchInRepPerGold = false,
         buySort = "price",         -- "Buy Writs" tab: sort column: "name", "level", "price", "rep" or "have"
         buySortDesc = nil,         -- "Buy Writs" tab: reversed order; nil = the column's usual order
+        extrasSort = "where",      -- Route tab "Worth buying" table: sort column (extrasSortDesc likewise)
         buyHideDone = true,        -- "Buy Writs" tab: hide writs already done today
         buyHideOwned = true,       -- "Buy Writs" tab: hide writs in your quest log or bags (bank and alts are tagged)
         buyZone = "ALL",           -- "Buy Writs" tab: turn-in place filter: "ALL", a zone name or ns.ContinentFilter

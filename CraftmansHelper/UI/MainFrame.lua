@@ -1136,7 +1136,8 @@ local function OwnedText(o)
     return table.concat(parts, ", ")
 end
 
-local function ShowBuyTooltip(widget, e)
+-- where: an extra line under "Deliver to" (the route's "Worth buying" table).
+local function ShowBuyTooltip(widget, e, where)
     local w = ns.Writs[e.writID]
     GameTooltip:SetOwner(widget.frame, "ANCHOR_RIGHT")
     CH.Tooltips.suppress = true
@@ -1146,6 +1147,7 @@ local function ShowBuyTooltip(widget, e)
     GameTooltip:AddDoubleLine("Writ", ns.FormatMoneyIcons(e.writPrice), 1, 0.82, 0, 1, 1, 1)
     local k = PlaceKeys(e.writID)
     GameTooltip:AddDoubleLine("Deliver to", k.npcLabel, 1, 0.82, 0, 1, 1, 1)
+    if where then GameTooltip:AddDoubleLine(" ", where, 1, 0.82, 0, 1, 1, 1) end
     local itemLabel = ItemName(w.item, w.name) .. " x" .. w.count
     GameTooltip:AddDoubleLine(itemLabel, e.haveItems and "in your bags"
         or (e.itemCost and ns.FormatMoneyIcons(e.itemCost) or "no price"), 1, 0.82, 0, 1, 1, 1)
@@ -1643,57 +1645,73 @@ end
 -- Route tab: writs worth buying for the route (route.extras, RouteExtras.lua)
 ---------------------------------------------------------------------------
 
-local MAX_EXTRAS = 15
+-- Same look as the Buy Writs table; "Where" starts with the NPCs you visit anyway.
+local EXTRAS_COLUMNS = {
+    { key = "name", title = "Name", width = 0.27 },
+    { key = "npc", title = "Turn-in", sortName = "turn-in NPC", width = 0.30 },
+    { key = "where", title = "Where", sortName = "detour", width = 0.13 },
+    { key = "price", title = "Price", width = 0.18 },
+    { key = "rep", title = "Rep/|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", width = 0.11,
+      sortName = "rep per gold", descFirst = true },
+}
 
 local function DetourText(x)
-    if x.stop then return C(COLOR.ready, string.format("at stop %d", x.stop.index or 0)) end
-    if x.detour < 30 then return C(COLOR.ready, "on the way") end
-    return C(COLOR.inbags, string.format("+%d min", math.max(1, math.floor(x.detour / 60 + 0.5))))
+    if x.stop then return string.format("at stop %d", x.stop.index or 0) end
+    if x.detour < 30 then return "on the way" end
+    return string.format("+%d min", math.max(1, math.floor(x.detour / 60 + 0.5)))
 end
 
 AddRouteExtras = function(parent, route)
     local list = route.extras
     if not (list and #list > 0) then return end
-    AddHeading(parent, "Worth buying for this route")
+    local sortKey, desc, sortBy = TableSort(CH.db.profile, "extras", EXTRAS_COLUMNS, "where",
+        function() UI:Redraw() end)
+    AddHeading(parent, string.format("Worth buying for this route (%d)", #list))
     AddLabel(parent, C(COLOR.dim, string.format("Writs for sale on the Auction House that are delivered at a " ..
         "stop on this route, or at most %d min out of the way. Price = the writ plus the items it asks for " ..
-        "(just the writ when you have the items). Shift-click to link the writ, e.g. into the Auction House search.",
+        "(just the writ when you have the items). Shift-click a writ to link it, e.g. into the Auction House search.",
         math.floor(ns.RouteExtras.DETOUR_LIMIT / 60))), GameFontHighlightSmall)
-    local bought = 0
+
+    local rows, bought = {}, 0
     for i, x in ipairs(list) do
-        if i > MAX_EXTRAS then
-            AddLabel(parent, C(COLOR.dim, string.format("      +%d more", #list - MAX_EXTRAS)), GameFontHighlightSmall)
-            break
-        end
         local e, w = x.e, ns.Writs[x.writID]
-        local s = CH.Tracker:GetState(x.writID)
+        local have = CH.Tracker:GetState(x.writID).status ~= STATUS.AVAILABLE
         local name = ItemName(w.item, w.name)
         if w.count > 1 then name = name .. " x" .. w.count end
+        local npc = (x.name or "?") .. ", " .. (x.zoneName or "?")
+        local where = DetourText(x)
         local price = e.cost and ns.FormatMoneyIcons(e.cost) or (ns.FormatMoneyIcons(e.writPrice) .. " + ?")
-        local value = e.cost and (ns.FormatRepPerGold(e.repPerGold) .. " rep/g") or "no item price"
-        local text
-        if s.status ~= STATUS.AVAILABLE then
+        if e.haveItems then price = price .. C(COLOR.dim, " writ only") end
+        local value = e.cost and ns.FormatRepPerGold(e.repPerGold) or "no price"
+        local cells
+        if have then
             bought = bought + 1
-            text = C(COLOR.done, string.format("%s - %s  you have it now", name, x.name or "?"))
+            cells = { C(COLOR.done, name .. "  you have it now"), C(COLOR.done, npc), C(COLOR.done, where),
+                C(COLOR.done, price), C(COLOR.done, value) }
         else
-            text = string.format("%s  %s - %s, %s: %s.  %s, %s%s", name, C(COLOR.dim, ns.TIER_NAMES[w.tier]),
-                x.name or "?", x.zoneName or "?", DetourText(x), price, C(COLOR.ready, value),
-                e.haveItems and C(COLOR.dim, "  (you have the items)") or "")
+            cells = { name, (x.name or "?") .. C(COLOR.dim, ", " .. (x.zoneName or "?")),
+                C(x.detour < 30 and COLOR.ready or COLOR.inbags, where), price,
+                C(e.cost and COLOR.ready or COLOR.inbags, value) }
         end
-        local row = AceGUI:Create("InteractiveLabel")
-        row:SetFullWidth(true)
-        row:SetFontObject(GameFontHighlightSmall)
-        row:SetText("   " .. text)
-        row:SetCallback("OnEnter", function(widget) ShowBuyTooltip(widget, e) end)
-        row:SetCallback("OnLeave", function() GameTooltip:Hide() end)
-        row:SetCallback("OnClick", function()
-            if IsModifiedClick("CHATLINK") then
-                local _, link = C_Item.GetItemInfo(x.writID)
-                if link then InsertLink(link) end
-            end
-        end)
-        parent:AddChild(row)
+        table.insert(rows, {
+            cells = cells,
+            -- Ties keep the planner's order: least detour, then most rep per gold.
+            sort = { name = name:lower(), npc = npc:lower(), where = x.stop and -1 or math.floor(x.detour / 30),
+                     price = e.cost, rep = e.repPerGold, tie = string.format("%05d", i) },
+            onEnter = function(frame)
+                ShowBuyTooltip({ frame = frame }, e, string.format("%s (%.1f, %.1f): %s", x.zoneName or "?",
+                    x.x, x.y, where))
+            end,
+            onClick = function()
+                if IsModifiedClick("CHATLINK") then
+                    local _, link = C_Item.GetItemInfo(x.writID)
+                    if link then InsertLink(link) end
+                end
+            end,
+        })
     end
+    SortRows(rows, sortKey, desc)
+    AddTable(parent, "extras", EXTRAS_COLUMNS, rows, sortKey, desc, sortBy)
     if bought > 0 then
         AddLabel(parent, C(COLOR.inbags, "Bought some of these? Re-plan the route to add them."), GameFontHighlightSmall)
     end
