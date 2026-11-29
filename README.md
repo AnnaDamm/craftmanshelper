@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.2.0)
+## Features (v2.2.1)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -173,8 +173,8 @@ skycutter / tram link, the player and the stops, and runs Dijkstra between them.
 - Boats, zeppelins and skycutters: 4 minutes including the wait; the tram 2 minutes. Links are one-way
   (some boats sail a loop).
 - Hearthstone: 30 s, used at most once, only where it's off cooldown and saves at least a minute.
-- Teleports (`Teleports.lua`): 30 s each. Mage teleports (while you carry Runes of Teleportation; a route that
-  would need more casts than you have runes is planned without them) and Teleport: Moonglade can be cast from any
+- Teleports (`Teleports.lua`): 30 s each. Mage teleports (while you carry Runes of Teleportation, or have the
+  Reagent Economy Legacy perk; with fewer runes than the route would cast, it keeps the casts that save the most) and Teleport: Moonglade can be cast from any
   point of the route. The engineering transporters (Ultrasafe Transporter: Gadgetzan, Dimensional Ripper -
   Everlook) are tried once per route like the Hearthstone, and only when turned on in Settings: they can misfire.
   Where each one lands is recorded the first time you use it (only when you land in the expected zone).

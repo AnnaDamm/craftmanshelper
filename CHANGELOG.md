@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.1
+
+- **Reagent Economy:** mage teleports no longer need a Rune of Teleportation when you have the Legacy perk. It's
+  noticed when the game lets you cast a teleport with no runes in your bags, and there's a setting for it under
+  Settings → Route planning (per character).
+- **Fixed:** with fewer runes than the route wanted to use, no mage teleports were used at all. The route now keeps
+  the casts that save the most time.
+- An active route re-plans by itself when the teleports you can use change, such as buying your first rune or
+  using your last one.
+
 ## 2.2.0
 
 - **Teleports in route planning:** mage city teleports and Teleport: Moonglade can be used from any stop, as often

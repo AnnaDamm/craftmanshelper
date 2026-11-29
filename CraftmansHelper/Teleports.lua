@@ -51,6 +51,12 @@ local function Known(spellID)
     return known ~= nil and known(spellID) and true or false
 end
 
+-- Whether the game would let you cast a spell now (with its reagents, among other things).
+local function Usable(spellID)
+    local f = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+    return f ~= nil and f(spellID) and true or false
+end
+
 local function ItemCount(itemID)
     local count = (C_Item and C_Item.GetItemCount) or GetItemCount
     return count and (count(itemID) or 0) or 0
@@ -112,11 +118,26 @@ local function Option(self, t, readyIn)
              rune = t.kind == "mage" or nil, readyIn = readyIn or 0 }
 end
 
+-- Whether this character's mage teleports need no runes: the Reagent Economy Legacy perk. Set in
+-- Settings (the game doesn't tell addons about Legacy perks), or seen: a teleport the game lets
+-- you cast without a rune in your bags.
+function Teleports:ReagentFree()
+    local c = CH.db.char
+    if c and c.reagentEconomy then return true end
+    if ItemCount(RUNE) > 0 then return false end
+    for _, t in ipairs(self.LIST) do
+        if t.kind == "mage" and Known(t.spell) and Usable(t.spell) then return true end
+    end
+    return false
+end
+
 -- The teleports the route can use from anywhere, as often as it likes: a list of options
--- { key, kind, name, map, x, y, text, rune }, and how many Runes of Teleportation you carry.
--- mage = false leaves the mage teleports out (not enough runes for the route).
+-- { key, kind, name, map, x, y, text, rune }, and how many mage teleports you can cast (your Runes
+-- of Teleportation; math.huge with Reagent Economy).
+-- mage = false leaves the mage teleports out.
 function Teleports:Anywhere(mage)
     local list, runes = {}, ItemCount(RUNE)
+    if self:ReagentFree() then runes = math.huge end
     local p = Profile()
     for _, t in ipairs(self.LIST) do
         if t.kind == "mage" then
@@ -143,6 +164,15 @@ function Teleports:Once()
         end
     end
     return list
+end
+
+-- What the route can use right now, as a string: it changes when a teleport becomes usable or
+-- not (a rune bought or the last one used, a setting, a cooldown), so the route re-plans.
+function Teleports:Signature()
+    local keys = {}
+    for _, o in ipairs(self:Anywhere()) do table.insert(keys, o.key) end
+    for _, o in ipairs(self:Once()) do table.insert(keys, o.key) end
+    return table.concat(keys, ",")
 end
 
 -- Whether the character has any teleport the planner knows (for the Settings tab).

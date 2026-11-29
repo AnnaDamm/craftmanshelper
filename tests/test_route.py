@@ -445,6 +445,41 @@ lua.execute("runes = 0")
 route = Route.Build(Route)
 check("teleport: not without runes", route.seconds >= 900, route.seconds)
 
+# Two teleports wanted (to Ashenvale, then on to Thousand Needles), one rune: the cast that saves
+# the most (across the sea) is kept, the other leg is ridden.
+lua.execute("""
+states = {}; writ(2, "ready", 1440, 50, 50, "Over", "AH"); writ(4, "ready", 1441, 50, 50, "Needles", "AH")
+baseAnywhere = CH.Teleports.Anywhere
+CH.Teleports.Anywhere = function(self, mage)
+    local list, r = baseAnywhere(self, mage)
+    if mage ~= false then
+        table.insert(list, { key = "TN", kind = "mage", name = "Needles Town", map = 1441, x = 52, y = 50,
+                             text = "Teleport to Needles Town", rune = true })
+    end
+    return list, r
+end
+""")
+def teleports_in(route):
+    out = []
+    for i in range(1, len(route.stops) + 1):
+        s = route.stops[i]
+        for j in range(1, len(s.steps) + 1):
+            if s.steps[j].kind == "teleport":
+                out.append(s.name)
+    return out
+lua.execute("runes = 5")
+route = Route.Build(Route)
+check("teleports: one per far stop with runes to spare", len(teleports_in(route)) == 2, teleports_in(route))
+lua.execute("runes = 1")
+route = Route.Build(Route)
+first = route.stops[1].name
+check("teleports: one rune keeps the cast across the sea", teleports_in(route) == [first] and route.seconds < 900,
+      (teleports_in(route), first, route.seconds))
+lua.execute("runes = math.huge")
+route = Route.Build(Route)
+check("teleports: no limit with Reagent Economy", len(teleports_in(route)) == 2, teleports_in(route))
+lua.execute("CH.Teleports.Anywhere = baseAnywhere; states = {}; writ(1, 'ready', 1437, 50, 55, 'Near', 'AH'); writ(2, 'ready', 1440, 50, 50, 'Over', 'AH')")
+
 # Following: the teleport step is passed once you're in its zone.
 lua.execute("runes = 5; states = {}; writ(2, 'ready', 1440, 50, 50, 'Over', 'AH')")
 Route.Plan(Route)

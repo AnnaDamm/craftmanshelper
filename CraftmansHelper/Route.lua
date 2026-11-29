@@ -171,7 +171,7 @@ ns._StopTitle = StopTitle -- for tests
 -- Planning
 ---------------------------------------------------------------------------
 
--- noMage: leave the mage teleports out (the route needed more Runes of Teleportation than you carry).
+-- noMage: leave the mage teleports out.
 function Route:Build(noMage)
     local faction = PlayerFactionLetter()
     local stopsByKey, unroutable, excluded, elsewhere = {}, {}, {}, {}
@@ -293,6 +293,50 @@ function Route:Build(noMage)
         prev = stop
     end
 
+    -- Each mage teleport takes a Rune of Teleportation. With fewer runes than the route would cast,
+    -- keep the casts that save the most time, and go the usual way to the other stops.
+    if runes and runes ~= math.huge then
+        local uses, casts = {}, 0
+        for k, stop in ipairs(seq) do
+            local n = 0
+            for _, step in ipairs(stop.steps) do
+                if step.kind == "teleport" and step.to.teleport and step.to.teleport.rune then n = n + 1 end
+            end
+            if n > 0 then
+                table.insert(uses, { k = k, n = n })
+                casts = casts + n
+            end
+        end
+        if casts > runes then
+            local arrivals = graph.arrivals
+            graph.arrivals = nil -- searches without the teleports
+            for _, u in ipairs(uses) do
+                local stop = seq[u.k]
+                -- Where the stop's own way starts: after the Hearthstone / transporter, or at the stop before.
+                local first = (u.k == usedAt) and stop.steps[1] or nil
+                local from = first and first.to or (u.k > 1 and seq[u.k - 1] or start)
+                local search = ns.Travel.Search(graph, from)
+                local steps = ns.Travel.Steps(search, stop) or {}
+                if first then table.insert(steps, 1, first) end
+                u.steps = steps
+                u.seconds = (first and first.seconds or 0) + search.seconds[stop.gi]
+                u.saving = (u.seconds - stop.seconds) / u.n
+            end
+            graph.arrivals = arrivals
+            table.sort(uses, function(a, b) return a.saving > b.saving end)
+            local left = runes
+            for _, u in ipairs(uses) do
+                if u.n <= left then
+                    left = left - u.n
+                else
+                    local stop = seq[u.k]
+                    total = total + u.seconds - stop.seconds
+                    stop.steps, stop.seconds = u.steps, u.seconds
+                end
+            end
+        end
+    end
+
     -- Flight paths to pick up on the way.
     local lists = {}
     for k, stop in ipairs(seq) do lists[k] = stop.steps end
@@ -309,17 +353,6 @@ function Route:Build(noMage)
         table.insert(leg.stops, stop)
         leg.length = leg.length + stop.seconds
         table.insert(flat, stop)
-    end
-
-    -- Each mage teleport takes a Rune of Teleportation: with too few for this route, plan without them.
-    if not noMage and runes then
-        local casts = 0
-        for _, stop in ipairs(flat) do
-            for _, step in ipairs(stop.steps or {}) do
-                if step.kind == "teleport" and step.to.teleport and step.to.teleport.rune then casts = casts + 1 end
-            end
-        end
-        if casts > runes then return self:Build(true) end
     end
 
     return { legs = legs, stops = flat, seconds = total, unroutable = unroutable, excluded = excluded,
@@ -358,6 +391,7 @@ function Route:Plan(restoring)
         stop.handle = CH.Nav:Add(GROUP, { map = stop.map, x = stop.x, y = stop.y, title = StopTitle(stop) }, false)
     end
     self.route = route
+    self.teleportSig = CH.Teleports and CH.Teleports.Signature and CH.Teleports:Signature() or nil
     self:SetCurrent(1, true)
     if self.ScheduleRepeatingTimer then
         self.ticker = self:ScheduleRepeatingTimer("Tick", TICK_SECONDS)
@@ -645,7 +679,20 @@ function Route:OnEnteringWorld()
     end
 end
 
+-- A rune bought (or the last one used), a transporter off cooldown...: re-plan an active route.
+function Route:OnBagsChanged()
+    if not (self.route and #self.route.stops > 0 and CH.Teleports and CH.Teleports.Signature) then return end
+    local sig = CH.Teleports:Signature()
+    if self.teleportSig == nil or sig == self.teleportSig then
+        self.teleportSig = sig
+        return
+    end
+    CH:Print("The teleports you can use have changed: re-planning the route.")
+    self:Plan()
+end
+
 function Route:OnEnable()
     self:RegisterMessage(ns.MSG_UPDATED, "OnWritsUpdated")
+    if self.RegisterEvent then self:RegisterEvent("BAG_UPDATE_DELAYED", "OnBagsChanged") end
     if self.RegisterEvent then self:RegisterEvent("PLAYER_ENTERING_WORLD", "OnEnteringWorld") end
 end

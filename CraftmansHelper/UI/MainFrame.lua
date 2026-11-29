@@ -1738,6 +1738,11 @@ function UI:BuildSettings(container)
             "The route teleports you to a city when that's quicker, as often as it helps, while you carry Runes " ..
             "of Teleportation (never more casts than you have runes).",
             db.useTeleports ~= false, function(v) db.useTeleports = v end)
+        AddCheckBox(scroll, "I have Reagent Economy (no runes needed)",
+            "The Reagent Economy Legacy perk: your teleports need no Rune of Teleportation, so the route uses them " ..
+            "without counting runes. For this character. (Found by itself when the game lets you cast a teleport " ..
+            "with no runes in your bags.)",
+            CH.db.char.reagentEconomy == true, function(v) CH.db.char.reagentEconomy = v end)
     end
     if TP:Has("druid") then
         AddCheckBox(scroll, "Use Teleport: Moonglade",

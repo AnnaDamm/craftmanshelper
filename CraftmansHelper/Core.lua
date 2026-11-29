@@ -81,6 +81,7 @@ local defaults = {
         hearth = nil,
         -- Rank of the Legacy perk Diplomat (0-5, +2% reputation each) on this character.
         diplomat = 0,
+        reagentEconomy = false, -- Legacy perk: mage teleports need no Rune of Teleportation (Teleports.lua)
     },
     global = {
         -- Turn-in locations recorded in-game: [questID] = { npcID, name, map, x, y }

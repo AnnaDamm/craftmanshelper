@@ -65,7 +65,19 @@ check("mage: directions and rune", lst[1].text == "Teleport to Orgrimmar" and ls
 check("mage: left out when asked", anywhere(False)[0] == "")
 lua.execute("CH.db.profile.useTeleports = false")
 check("mage: turned off", anywhere()[0] == "")
-lua.execute("CH.db.profile.useTeleports = true; known = {}")
+lua.execute("CH.db.profile.useTeleports = true")
+
+# Reagent Economy: no runes needed, set by hand or seen (castable with no rune in the bags).
+lua.execute("items[17031] = 0; CH.db.char = { reagentEconomy = true }")
+check("Reagent Economy set: teleports without runes, no limit", anywhere() == ("ORGRIMMAR,UNDERCITY", float("inf")),
+      anywhere())
+lua.execute("CH.db.char.reagentEconomy = false; usable = {}; function IsUsableSpell(id) return usable[id] == true end")
+check("no runes, not castable: none", anywhere()[0] == "")
+lua.execute("usable[3567] = true")
+check("no runes but castable: Reagent Economy seen", anywhere() == ("ORGRIMMAR,UNDERCITY", float("inf")), anywhere())
+lua.execute("items[17031] = 2")
+check("with runes, not set: counted", anywhere()[1] == 2)
+lua.execute("IsUsableSpell = nil; CH.db.char = nil; items[17031] = 4; known = {}")
 
 # A druid.
 lua.execute("known[18960] = true")
