@@ -117,14 +117,19 @@ local function Entries(list, ah, keyOf)
             end
         end
     elseif list == "items" or list == "myitems" then
-        -- items: what every writ in the filters asks for. myitems: what the writs in your quest
-        -- log and bags still need (less what you have).
+        -- items: what every writ in the filters asks for. myitems: what the writs of the character
+        -- you're shopping for (you, or another one: Alts.lua) still need, less what they have.
         local byItem = {}
+        local mine
+        if list == "myitems" then
+            mine = {}
+            for _, s in ipairs(CH.Alts:ShopStates()) do mine[s.id] = s end
+        end
         for writID, w in pairs(ns.Writs) do
-            local s = CH.Tracker:GetState(writID)
-            local held = s.status == STATUS.ACTIVE or s.status == STATUS.INBAGS
             local want
-            if list == "myitems" then
+            if mine then
+                local s = mine[writID]
+                local held = s and (s.status == STATUS.ACTIVE or s.status == STATUS.INBAGS)
                 want = held and s.have < s.need and K().MatchesKeys(keyOf[writID], ah.zone, ah.npc) and (s.need - s.have)
             else
                 want = WritPasses(writID, keyOf[writID], ah, true) and w.count
@@ -420,8 +425,18 @@ function Tab:Build()
         for _, t in ipairs(ns.TIERS) do levels[t] = ns.TIER_NAMES[t] end
         local levelOrder = { "ALL", "JOURNEYMAN", "EXPERT", "ARTISAN" }
         if ah.list == "myitems" then
-            kit.AddLabel(more, kit.C(kit.COLOR.dim, "What the writs in your quest log and bags still need."),
-                GameFontHighlightSmall)
+            local Alts = CH.Alts
+            local choices, choiceOrder, me = Alts:ShopChoices()
+            local forKey, forEntry = Alts:ShopFor()
+            if #choiceOrder > 1 then
+                Dropdown(more, "Shopping for", 0.32, choices, choiceOrder, forKey, function(v)
+                    CH.db.char.shopFor = (v ~= me) and v or nil
+                    Refresh()
+                end)
+            end
+            kit.AddLabel(more, kit.C(kit.COLOR.dim, forEntry
+                and "What their writs still need, as of their last login."
+                or "What the writs in your quest log and bags still need."), GameFontHighlightSmall)
         else
             Dropdown(more, "Level", 0.32, levels, levelOrder, ah.level, function(v) ah.level = v; Refresh() end)
         end
@@ -504,7 +519,7 @@ function Tab:Build()
     local scroll = kit.CreateScroll(box, "ah")
     if #entries == 0 then
         local empty = {
-            myitems = "Every writ you hold has its item, or none match the filters.",
+            myitems = "Every writ they hold has its item, or none match the filters.",
             mymaterials = "No Waylaid Crates in your bags.",
         }
         kit.AddLabel(scroll, empty[ah.list] or "Nothing matches the filters.",

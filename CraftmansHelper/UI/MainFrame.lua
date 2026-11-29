@@ -2000,13 +2000,37 @@ end
 
 function UI:BuildShopping(container)
     container:SetLayout("Flow")
-
-    -- Places of every writ you hold, also those that have their item: a place stays chosen (and
-    -- says it's finished) when you get the last item for it.
     local char = CH.db.char
+
+    -- Whose writs: yours, or another character's on this realm and faction (Alts.lua).
+    local Alts = CH.Alts
+    local choices, choiceOrder, me = Alts:ShopChoices()
+    local forKey, forEntry = Alts:ShopFor()
+    if #choiceOrder > 1 then
+        local d = AceGUI:Create("Dropdown")
+        d:SetLabel("Shopping for")
+        d:SetRelativeWidth(HALF)
+        d:SetList(choices, choiceOrder)
+        d:SetValue(forKey)
+        d:SetCallback("OnValueChanged", function(_, _, v)
+            char.shopFor = (v ~= me) and v or nil
+            char.shopZone, char.shopNpc = nil, nil
+            self.scrollStatus.shopping = nil
+            self:Redraw()
+        end)
+        container:AddChild(d)
+        if forEntry then
+            AddLabel(container, C(COLOR.dim, "  Their writs and items as of their last login."), GameFontHighlightSmall)
+                .frame:SetWidth(260)
+        end
+    end
+    local states = Alts:ShopStates()
+
+    -- Places of every writ they hold, also those that have their item: a place stays chosen (and
+    -- says it's finished) when the last item for it is in.
     local keyOf, zone, npc = {}, "ALL", "ALL"
-    for writID, s in pairs(CH.Tracker:GetAllStates()) do
-        if s.inLog or (s.writsInBags or 0) > 0 then keyOf[writID] = PlaceKeys(writID) end
+    for _, s in ipairs(states) do
+        if s.inLog or (s.writsInBags or 0) > 0 or s.bankOnly ~= nil then keyOf[s.id] = PlaceKeys(s.id) end
     end
     if next(keyOf) then
         local row = AceGUI:Create("SimpleGroup")
@@ -2024,7 +2048,8 @@ function UI:BuildShopping(container)
     -- crafted item -> { need = total, writs = { states } } for writs you hold but can't deliver yet
     -- (hidden: how many of those writs the filters leave out)
     local byItem, items, hidden = {}, {}, 0
-    for writID, s in pairs(CH.Tracker:GetAllStates()) do
+    for _, s in ipairs(states) do
+        local writID = s.id
         local held = s.status == STATUS.ACTIVE or s.status == STATUS.INBAGS
         local missing = held and s.have < s.need
         if missing and not MatchesKeys(keyOf[writID] or PlaceKeys(writID), zone, npc) then
@@ -2047,14 +2072,18 @@ function UI:BuildShopping(container)
             hidden, hidden == 1 and "" or "s", hidden == 1 and "s" or "")), GameFontHighlightSmall)
     end
 
+    local who = forEntry and Alts.FullName(forEntry) or nil
     if #items == 0 and (zone ~= "ALL" or npc ~= "ALL") then
-        AddLabel(scroll, "Nothing to buy or craft here: every writ you hold for this place has its item.", GameFontHighlight)
+        AddLabel(scroll, who and string.format("Nothing to buy or craft here: every writ %s holds for this place has " ..
+            "its item.", who) or "Nothing to buy or craft here: every writ you hold for this place has its item.",
+            GameFontHighlight)
         AddHidden()
         return
     end
     if #items == 0 then
-        AddLabel(scroll, "Nothing to buy or craft: every writ you hold has its item.\n\n" ..
-            "This list shows the crafted items still missing for writs in your quest log or bags.", GameFontHighlight)
+        AddLabel(scroll, (who and string.format("Nothing to buy or craft: every writ %s holds has its item.", who)
+            or "Nothing to buy or craft: every writ you hold has its item.") .. "\n\n" ..
+            "This list shows the crafted items still missing for writs in the quest log, bags or bank.", GameFontHighlight)
         return
     end
 
@@ -2069,12 +2098,23 @@ function UI:BuildShopping(container)
         row:SetFontObject(GameFontHighlight)
         row:SetImage(ItemIcon(e.item))
         row:SetImageSize(18, 18)
-        -- Copies in the bank or on alts that could cover what's missing.
+        -- Copies elsewhere that could cover what's missing: shopping for yourself, your bank and
+        -- your other characters; for another character, you and the rest of them (to mail it).
         local spare = {}
         local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
-        local bank = math.max(CH.Alts:InBank(e.item, "items"), (GetCount(e.item, true) or 0) - (GetCount(e.item) or 0))
-        if bank > 0 then table.insert(spare, bank .. " in bank") end
-        local alts = CH.Alts.Summary(CH.Alts:Holders(e.item, "items"))
+        local holders = CH.Alts:Holders(e.item, "items")
+        if forEntry then
+            local mine = GetCount(e.item, true) or 0
+            if mine > 0 then table.insert(spare, "you have " .. mine) end
+            for i = #holders, 1, -1 do
+                local h = holders[i]
+                if h.name == forEntry.name and h.surname == forEntry.surname then table.remove(holders, i) end
+            end
+        else
+            local bank = math.max(CH.Alts:InBank(e.item, "items"), (GetCount(e.item, true) or 0) - (GetCount(e.item) or 0))
+            if bank > 0 then table.insert(spare, bank .. " in bank") end
+        end
+        local alts = CH.Alts.Summary(holders)
         if alts ~= "" then table.insert(spare, "on " .. alts) end
         row:SetText(string.format("  %s   %s   %s%s", ItemName(e.item, e.name),
             C(COLOR.active, string.format("need %d more", missing)),
@@ -2100,7 +2140,8 @@ function UI:BuildShopping(container)
         for _, s in ipairs(e.writs) do
             local where = s.turnIn and s.turnIn.name and (s.turnIn.name .. ", " .. (s.zoneName or "?")) or (s.zoneName or "?")
             AddLabel(scroll, string.format("      %s writ x%d -> %s%s", ns.TIER_NAMES[s.writ.tier], s.need, where,
-                s.status == STATUS.INBAGS and "  " .. C(COLOR.inbags, "(not started)") or ""), GameFontHighlightSmall)
+                s.bankOnly and "  " .. C(COLOR.inbags, "(in the bank)")
+                or (s.status == STATUS.INBAGS and "  " .. C(COLOR.inbags, "(not started)") or "")), GameFontHighlightSmall)
         end
     end
     AddHidden()

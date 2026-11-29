@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.2.2)
+## Features (v2.3.0)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -66,7 +66,9 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
 - **Recipe markers:** recipes at the trainer and in your profession window that craft an item a writ asks for
   get a small icon; hover it to see which writs. The trainer's recipe tooltips list them too.
 - Minimap button (left-click: window, right-click: plan a route), item tooltips on writs and wanted crafts, and a
-  **Shopping** tab of missing crafted items, which you can filter by turn-in continent, zone and NPC.
+  **Shopping** tab of missing crafted items, which you can filter by turn-in continent, zone and NPC. Pick
+  another character (same realm and faction) under **Shopping for** to buy for their writs instead; the Auction
+  House's **Items for my writs** follows the same choice.
 - Turn-in spots are remembered from the quest map marker as soon as you accept a writ, and taken from QuestieDB
   at runtime when it's installed. `/writs export` shares what you've recorded.
 

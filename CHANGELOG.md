@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- **Shop for another character:** the Shopping tab and the Auction House's **Items for my writs** get a
+  **Shopping for** choice: you, or another of your characters on the same realm and faction. The list then shows
+  what that character's writs still need (from their last login), and which copies you and your other
+  characters already have to mail them. Both places follow the same choice.
+
 ## 2.2.2
 
 - **Rep per gold no longer counts the coin pouch by default.** A writ whose pouch almost covers its cost showed a

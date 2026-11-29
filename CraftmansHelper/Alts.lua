@@ -190,6 +190,45 @@ function Alts.WritStates(c, unstarted)
     return list
 end
 
+-- Shopping for another character (the Shopping tab and the Auction House's "Items for my writs"):
+-- CH.db.char.shopFor is the key of the character whose writs to buy items for; nil is you.
+
+-- The characters you can shop for: you, then your other characters on this realm and faction.
+-- Returns list = { [key] = label }, order = { keys }, and your key.
+function Alts:ShopChoices()
+    local me = Alts.Me()
+    local list, order = { [me] = "Me" }, { me }
+    local mine = Characters()[me]
+    if mine then list[me] = Alts.ColoredName(mine, true) .. " (me)" end
+    for _, o in ipairs(self:Others()) do
+        list[o.key] = Alts.ColoredName(o.entry, true)
+        table.insert(order, o.key)
+    end
+    return list, order, me
+end
+
+-- The key of the character you're shopping for, and its saved entry (nil for you). Falls back to
+-- you when the chosen one was forgotten or is on another realm or faction.
+function Alts:ShopFor()
+    local key = CH.db.char.shopFor
+    local me = Alts.Me()
+    if not key or key == me then return me, nil end
+    for _, o in ipairs(self:Others()) do
+        if o.key == key then return key, o.entry end
+    end
+    return me, nil
+end
+
+-- The writs of the character you're shopping for, as a list of writ states (yours from the
+-- Tracker, another character's from its last login, writs in its bags and bank included).
+function Alts:ShopStates()
+    local _, entry = self:ShopFor()
+    if entry then return Alts.WritStates(entry, true), entry end
+    local list = {}
+    for _, s in pairs(CH.Tracker:GetAllStates()) do table.insert(list, s) end
+    return list, nil
+end
+
 -- Reputation for a list of writ states of character c: { count, rep, ready = { count, rep } }.
 function Alts.Rep(c, states)
     local out = { count = 0, rep = 0, ready = { count = 0, rep = 0 } }

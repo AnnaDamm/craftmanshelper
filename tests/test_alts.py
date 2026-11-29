@@ -207,5 +207,24 @@ check("others: same realm and faction, not you", "Logger" not in names and "Main
 check("others: no other realm or faction", all(chars()[o.key].realm == "Realm" and chars()[o.key].faction == "Alliance"
                                                for o in A.Others(A).values()))
 
+# Shopping for another character: you first, then the others; falls back to you.
+lst, order, me = A.ShopChoices(A)
+order = list(order.values())
+check("shop choices: you first, then the others", order[0] == me == "Realm-Logger" and "Realm-Main Stormhammer" in order
+      and lst[me].endswith("(me)"), (order, lst[me]))
+key, entry = A.ShopFor(A)
+check("shopping for you by default", key == me and entry is None)
+states, entry = A.ShopStates(A)
+check("your states from the Tracker", entry is None and len(states) == 2, len(states))  # logstates: writs 100 and 300
+lua.execute('ns.CH.db.char.shopFor = "Realm-Main Stormhammer"')
+key, entry = A.ShopFor(A)
+check("shopping for another character", key == "Realm-Main Stormhammer" and entry.name == "Main")
+states, entry = A.ShopStates(A)
+check("their states from their snapshot", entry.name == "Main"
+      and sorted(s.id for s in states.values()) == sorted(s.id for s in A.WritStates(entry, True).values()))
+lua.execute('ns.CH.db.char.shopFor = "Realm-Gone"')
+check("a forgotten character falls back to you", A.ShopFor(A)[0] == me)
+lua.execute("ns.CH.db.char.shopFor = nil")
+
 print("All passed" if failures == 0 else f"{failures} failure(s)", f"({failures} failure(s))")
 raise SystemExit(1 if failures else 0)
