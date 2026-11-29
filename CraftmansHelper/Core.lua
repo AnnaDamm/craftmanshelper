@@ -44,7 +44,10 @@ local defaults = {
         includeWritPrice = false,  -- add the writ's own AH price to the estimate and rep per gold
         priceSource = "AUTO",      -- "AUTO", "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE" or "SCAN" (Prices.lua)
         tsmPrice = "",             -- TSM custom price string; empty = Prices.DEFAULT_TSM_PRICE
-        cashback = true,           -- subtract the coin pouch's average gold from writ costs
+        -- Subtract the coin pouch's average gold (and a crate's silver) from costs in rep / Favor per gold.
+        -- Off by default: with it, a writ whose pouch almost covers it shows a huge rep per gold. (Replaces
+        -- the old "cashback" setting, which was on by default.)
+        pouchInRepPerGold = false,
         buySort = "price",         -- "Buy Writs" tab: sort column: "name", "level", "price", "rep" or "have"
         buySortDesc = nil,         -- "Buy Writs" tab: reversed order; nil = the column's usual order
         buyHideDone = true,        -- "Buy Writs" tab: hide writs already done today

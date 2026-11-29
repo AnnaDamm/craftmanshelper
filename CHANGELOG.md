@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.2
+
+- **Rep per gold no longer counts the coin pouch by default.** A writ whose pouch almost covers its cost showed a
+  huge rep per gold (thousands), which looked like a bug. The new setting **Include the coin pouch in rep per
+  gold** (Settings, unchecked) brings it back, for rep per gold, the cheapest way to your next standing and the
+  crates' Favor per gold.
+
 ## 2.2.1
 
 - **Reagent Economy:** mage teleports no longer need a Rune of Teleportation when you have the Legacy perk. It's

@@ -71,10 +71,11 @@ function Prices.RecordPouch(itemID, copper)
     return true
 end
 
--- Whether estimates count the coin pouch as money back (Settings; on unless turned off).
+-- Whether rep per gold (and Favor per gold) counts the coin pouch as money back (Settings; off
+-- unless turned on).
 function Prices.CashbackOn()
     local db = ns.CH and ns.CH.db
-    return not (db and db.profile and db.profile.cashback == false)
+    return db ~= nil and db.profile ~= nil and db.profile.pouchInRepPerGold == true
 end
 
 -- Average copper in the coin pouch a writ's turn-in gives (whatever the Settings say).

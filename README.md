@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.2.1)
+## Features (v2.2.2)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -33,8 +33,9 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
 - Click a writ, or a zone heading, to set waypoints to its turn-ins.
 - Writ tooltips show an estimated Auction House price and the reputation per gold spent, using prices from
   Auctionator, TradeSkillMaster (any TSM custom price string), auxForever (its Value) or SnapPrice (lowest buyout from its last full scan). Optionally includes the writ's own price.
-- **Coin pouch cashback:** the Coin Pouch each turn-in gives is counted as money back in rep per gold and the
-  cheapest way to your next standing ("profit" when it pays more than the writ costs). Starts from Wowhead's
+- **Coin pouch cashback (optional):** with Settings → "Include the coin pouch in rep per gold" (off by default),
+  the Coin Pouch each turn-in gives is counted as money back in rep per gold and the cheapest way to your next
+  standing ("profit" when it pays more than the writ costs). Starts from Wowhead's
   average per writ level and learns from the pouches you open (`/writs pouches`). The route shows about how much its
   pouches will give, and `/writs pouches` and Settings show what your pouches have given you so far.
 - **Buy Writs** tab: a table of the writs on the Auction House (name, level, price of writ + required items,

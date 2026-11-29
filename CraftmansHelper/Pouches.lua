@@ -134,5 +134,5 @@ function Pouches:PrintStats()
             totals.opened == 1 and "" or "es", ns.FormatMoney(totals.total)))
     end
     CH:Print(ns.Prices.CashbackOn() and "Price estimates count the pouch as money back." or
-        "Price estimates don't count the pouch (turned off in Settings).")
+        "Price estimates don't count the pouch (Settings: Include the coin pouch in rep per gold).")
 end

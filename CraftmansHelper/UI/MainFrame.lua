@@ -1693,10 +1693,11 @@ function UI:BuildSettings(container)
         db.includeWritPrice, function(v) db.includeWritPrice = v end)
     writPrice:SetDisabled(not db.tooltips)
 
-    AddCheckBox(scroll, "Count the coin pouch as money back",
-        "Turning in a writ gives a Coin Pouch. Take its average gold off the cost for rep per gold " ..
-        "and the cheapest way to your next standing.",
-        db.cashback ~= false, function(v) db.cashback = v; self:Redraw() end)
+    AddCheckBox(scroll, "Include the coin pouch in rep per gold",
+        "Turning in a writ gives a Coin Pouch. Take its average gold off the cost for rep per gold and the " ..
+        "cheapest way to your next standing (and a crate's silver off its cost for Favor per gold). A writ " ..
+        "whose pouch almost covers its cost then shows a very high rep per gold.",
+        db.pouchInRepPerGold == true, function(v) db.pouchInRepPerGold = v; self:Redraw() end)
     local pouchParts = {}
     for _, tier in ipairs(ns.TIERS) do
         local st = P.PouchStats(tier)

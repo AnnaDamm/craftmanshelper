@@ -20,7 +20,7 @@ ns.Writs = {
 prices = { [1] = 14239, [2] = 2500 }
 ages = { [1] = 0, [2] = 5 }
 calls = {}
-ns.CH = { db = { profile = { cashback = false }, global = {} } }
+ns.CH = { db = { profile = { pouchInRepPerGold = false }, global = {} } }
 AuctionatorStub = { API = { v1 = {
     GetAuctionPriceByItemID = function(caller, id) table.insert(calls, caller); return prices[id] end,
     GetAuctionAgeByItemID = function(caller, id) return ages[id] end,
@@ -222,7 +222,9 @@ lua.execute("ns.CH.db.profile.priceSource = 'AUTO'; Auctionator = nil; SnapPrice
 lua.execute("""Auctionator = AuctionatorStub; TSM_API = nil
 prices = { [1] = 14239, [2] = 2500, [100] = 1000, [200] = 1000 }
 ns.CH = { db = { profile = { priceSource = "AUTO" }, global = {} } }""")
-check("cashback on by default", P.CashbackOn())
+check("pouch not in rep per gold by default", not P.CashbackOn() and P.Cashback(100) == 0)
+lua.execute("ns.CH.db.profile.pouchInRepPerGold = true")
+check("pouch in rep per gold when turned on", P.CashbackOn())
 st = P.PouchStats("JOURNEYMAN")
 check("pouch stats before any opened: Wowhead average", st.average == 3490 and st.opened == 0 and st.min is None
       and st.itemID == 284584, (st.average, st.opened))
@@ -256,7 +258,7 @@ check("no gold: not recorded", not P.RecordPouch(284585, 0))
 check("outlier: not recorded", not P.RecordPouch(284585, 7507 * 21) and P.PouchStats("EXPERT").opened == 0)
 check("pouch log is account-wide", g.ns.CH.db["global"].pouches[284584].n == 11)
 
-lua.execute("ns.CH.db.profile.cashback = false")
+lua.execute("ns.CH.db.profile.pouchInRepPerGold = false")
 e = P.GetWritEstimate(100)
 check("cashback off: net is the cost", not P.CashbackOn() and e.cashback == 0 and e.net == e.cost
       and abs(e.repPerGold - 75 / 1.4239) < 1e-9, (e.cashback, e.net))
