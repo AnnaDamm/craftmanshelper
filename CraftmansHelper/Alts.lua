@@ -191,6 +191,38 @@ function Alts.WritStates(c, unstarted)
 end
 
 -- Shopping for another character (the Shopping tab and the Auction House's "Items for my writs"):
+-- Whether a writ was turned in since the daily reset by a character: a key from Others() (as of
+-- its last login), "ANY" for you or any of them, or nil for you.
+function Alts:DoneToday(key, writID)
+    local function Mine() return CH.Tracker:GetState(writID).status == ns.STATUS.DONE end
+    local function Theirs(c)
+        local expires = c and c.done and c.done[writID]
+        return expires ~= nil and expires > (GetServerTime and GetServerTime() or 0)
+    end
+    if not key or key == Alts.Me() then return Mine() end
+    if key == "ANY" then
+        if Mine() then return true end
+        for _, o in ipairs(self:Others()) do
+            if Theirs(o.entry) then return true end
+        end
+        return false
+    end
+    return Theirs(Characters()[key])
+end
+
+-- Whose writs count as done today in Buy Writs (CH.db.char.buyDoneBy): the key, the choices as
+-- list = { [key] = label } and order = { keys } (you, your other characters, any of you), and
+-- whether there's anyone but you. Falls back to you when the chosen one was forgotten.
+function Alts:DoneByChoices()
+    local list, order, me = self:ShopChoices()
+    local others = #order > 1
+    list.ANY = "Any of my characters"
+    table.insert(order, "ANY")
+    local key = CH.db.char.buyDoneBy
+    if not key or not list[key] then key = me end
+    return key, list, order, others
+end
+
 -- CH.db.char.shopFor is the key of the character whose writs to buy items for; nil is you.
 
 -- The characters you can shop for: you, then your other characters on this realm and faction.

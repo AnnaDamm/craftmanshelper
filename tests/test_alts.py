@@ -226,5 +226,27 @@ lua.execute('ns.CH.db.char.shopFor = "Realm-Gone"')
 check("a forgotten character falls back to you", A.ShopFor(A)[0] == me)
 lua.execute("ns.CH.db.char.shopFor = nil")
 
+# Done today by: you (the Tracker), another character (as of its last login), or any of you.
+lua.execute("""now = 1000
+    chars = ns.CH.db.global.characters
+    chars["Realm-Main Stormhammer"].done = { [200] = 1500, [300] = 900 }
+    ns.CH.Tracker.GetState = function(_, id) return { status = id == 100 and "done" or "available" } end""")
+main = "Realm-Main Stormhammer"
+check("done today by you", A.DoneToday(A, None, 100) and A.DoneToday(A, me, 100) and not A.DoneToday(A, None, 200))
+check("done today by another character", A.DoneToday(A, main, 200) and not A.DoneToday(A, main, 100))
+check("another character's turn-in from before the reset doesn't count", not A.DoneToday(A, main, 300))
+check("done today by any of you", A.DoneToday(A, "ANY", 100) and A.DoneToday(A, "ANY", 200)
+      and not A.DoneToday(A, "ANY", 300))
+check("done today by a forgotten character: no", not A.DoneToday(A, "Realm-Gone", 200))
+key, lst, order, others = A.DoneByChoices(A)
+order = list(order.values())
+check("done by: you by default, then the others, then any", key == me and order[0] == me and order[-1] == "ANY"
+      and main in order and others is True, (key, order))
+lua.execute('ns.CH.db.char.buyDoneBy = "Realm-Main Stormhammer"')
+check("done by: the chosen character", A.DoneByChoices(A)[0] == main)
+lua.execute('ns.CH.db.char.buyDoneBy = "Realm-Gone"')
+check("done by: a forgotten character falls back to you", A.DoneByChoices(A)[0] == me)
+lua.execute("ns.CH.db.char.buyDoneBy = nil")
+
 print("All passed" if failures == 0 else f"{failures} failure(s)", f"({failures} failure(s))")
 raise SystemExit(1 if failures else 0)

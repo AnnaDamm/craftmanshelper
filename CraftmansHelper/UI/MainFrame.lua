@@ -1294,14 +1294,21 @@ function UI:BuildBuy(container)
         container:AddChild(row)
         return row
     end
-    local rowPlace, rowHide, rowPage = Row(), Row(), Row()
+    -- With other characters, "Hide done today" gets a choice of whose writs count, and "Hide writs I
+    -- have" moves to a row of its own.
+    local Alts = CH.Alts
+    local doneBy, doneList, doneOrder, haveOthers = Alts:DoneByChoices()
+    local function DoneToday(writID) return Alts:DoneToday(doneBy, writID) end
+    local rowPlace, rowHide = Row(), Row()
+    local rowOwned = haveOthers and Row() or rowHide
+    local rowPage = Row()
 
     -- Sort: the column chosen by clicking its title, and a direction.
     local sortKey, sortDesc, sortBy = TableSort(db, "buy", BUY_COLUMNS, "price", Refilter)
 
 
 
-    local function HideBox(label, key, tip)
+    local function HideBox(row, label, key, tip)
         local cb = AceGUI:Create("CheckBox")
         cb:SetLabel(label)
         cb:SetRelativeWidth(HALF)
@@ -1314,10 +1321,25 @@ function UI:BuildBuy(container)
             GameTooltip:Show()
         end)
         cb:SetCallback("OnLeave", function() GameTooltip:Hide() end)
-        rowHide:AddChild(cb)
+        row:AddChild(cb)
     end
-    HideBox("Hide done today", "buyHideDone", "Hide writs you've already turned in since the daily reset.")
-    HideBox("Hide writs I have", "buyHideOwned", "Hide writs that are in your quest log or bags. Writs in your bank or on your other characters stay in the list, marked with where they are.")
+    if haveOthers then
+        HideBox(rowHide, "Hide done today by", "buyHideDone", "Hide writs turned in since the daily reset by the " ..
+            "character chosen next to it, for example your main's while you shop on a bank alt. Other characters' " ..
+            "turn-ins are as of their last login. Unticked, those writs are marked \"done today\".")
+        local d = AceGUI:Create("Dropdown")
+        d:SetRelativeWidth(HALF)
+        d:SetList(doneList, doneOrder)
+        d:SetValue(doneBy)
+        d:SetCallback("OnValueChanged", function(_, _, v)
+            CH.db.char.buyDoneBy = v ~= Alts.Me() and v or nil
+            Refilter()
+        end)
+        rowHide:AddChild(d)
+    else
+        HideBox(rowHide, "Hide done today", "buyHideDone", "Hide writs you've already turned in since the daily reset.")
+    end
+    HideBox(rowOwned, "Hide writs I have", "buyHideOwned", "Hide writs that are in your quest log or bags. Writs in your bank or on your other characters stay in the list, marked with where they are.")
 
     local keyOf = {}
     for writID in pairs(ns.Writs) do keyOf[writID] = PlaceKeys(writID) end
@@ -1348,7 +1370,7 @@ function UI:BuildBuy(container)
         if not MatchesKeys(k, db.buyZone, db.buyNpc) then return false end
         local s = CH.Tracker:GetState(writID)
         if db.buyHideOwned and (s.inLog or (s.writsInBags or 0) > 0) then return false end
-        return not (db.buyHideDone and s.status == STATUS.DONE)
+        return not (db.buyHideDone and DoneToday(writID))
     end, sortDesc, SortValue)
 
     local pages = math.max(1, math.ceil(#list / BUY_PAGE_SIZE))
@@ -1396,7 +1418,7 @@ function UI:BuildBuy(container)
     local first = (page - 1) * BUY_PAGE_SIZE + 1
     for i = first, math.min(first + BUY_PAGE_SIZE - 1, #list) do
         local e = list[i]
-        local done = not db.buyHideDone and CH.Tracker:GetState(e.writID).status == STATUS.DONE
+        local done = not db.buyHideDone and DoneToday(e.writID)
         table.insert(rows, {
             cells = BuyCells(e, done),
             onEnter = function(frame) ShowBuyTooltip({ frame = frame }, e) end,
