@@ -47,8 +47,7 @@ local function ItemReadyIn(itemID)
     local getCooldown = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
     if not getCooldown then return 0 end
     local start, duration = getCooldown(itemID)
-    if not (start and duration) or start == 0 or duration <= 1.5 then return 0 end -- 1.5: global cooldown
-    return math.max(0, start + duration - GetTime())
+    return ns.CooldownLeft("item" .. itemID, start, duration) -- safe in combat
 end
 
 -- Seconds until a hearthstone can be used (0 when ready; the soonest of the ones you have), or

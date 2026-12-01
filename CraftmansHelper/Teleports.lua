@@ -62,25 +62,24 @@ local function ItemCount(itemID)
     return count and (count(itemID) or 0) or 0
 end
 
--- Seconds left of a cooldown that started at `start` and lasts `duration` (0 when ready).
-local function Left(start, duration)
-    if not (start and duration) or start == 0 or duration <= 1.5 then return 0 end -- 1.5: global cooldown
-    return math.max(0, start + duration - GetTime())
-end
-
+-- Seconds until a spell or item is off cooldown (0 when ready). Safe in combat (ns.CooldownLeft).
 local function SpellReadyIn(spellID)
     if C_Spell and C_Spell.GetSpellCooldown then
         local info = C_Spell.GetSpellCooldown(spellID)
-        if type(info) == "table" then return Left(info.startTime, info.duration) end
+        if type(info) == "table" then return ns.CooldownLeft("spell" .. spellID, info.startTime, info.duration) end
     end
-    if GetSpellCooldown then return Left(GetSpellCooldown(spellID)) end
+    if GetSpellCooldown then
+        local start, duration = GetSpellCooldown(spellID)
+        return ns.CooldownLeft("spell" .. spellID, start, duration)
+    end
     return 0
 end
 
 local function ItemReadyIn(itemID)
     local getCooldown = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
     if not getCooldown then return 0 end
-    return Left(getCooldown(itemID))
+    local start, duration = getCooldown(itemID)
+    return ns.CooldownLeft("item" .. itemID, start, duration)
 end
 
 -- The spell or item's name in the game's language.

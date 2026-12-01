@@ -10,6 +10,14 @@ from lupa.lua51 import LuaRuntime
 
 ADDON = Path(__file__).resolve().parent.parent / "CraftmansHelper"
 
+def cooldown_helper():
+    """ns.CooldownLeft from Core.lua (Core.lua itself needs the libraries)."""
+    src = (ADDON / "Core.lua").read_text(encoding="utf-8")
+    start = src.index("local cooldownEnds")
+    end = src.index("\nend\n", src.index("function ns.CooldownLeft")) + 5
+    return src[start:end]
+
+
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute(r"""
 ns = {}
@@ -36,6 +44,7 @@ function _load(src, name) local f = assert(loadstring(src, name)); f('CraftmansH
 function keylist(list) local out = {} for _, o in ipairs(list) do table.insert(out, o.key) end return table.concat(out, ",") end
 """)
 g = lua.globals()
+g._load(cooldown_helper(), "Core.lua")
 g._load((ADDON / "Teleports.lua").read_text(encoding="utf-8"), "Teleports.lua")
 TP = g.CH.Teleports
 
@@ -88,6 +97,22 @@ lua.execute("cooldowns[18960] = { 990, 300 }")
 check("druid: not while on cooldown", anywhere()[0] == "")
 lua.execute("cooldowns[18960] = { 999, 1.5 }")
 check("druid: the global cooldown doesn't count", anywhere()[0] == "MOONGLADE")
+
+# In combat cooldowns can be secret values (issue #8): no maths on them, the last end time seen.
+lua.execute("""SECRET = setmetatable({}, { __le = function() error("compared a secret") end,
+                                          __lt = function() error("compared a secret") end,
+                                          __add = function() error("added a secret") end })
+function issecretvalue(v) return v == SECRET end""")
+lua.execute("cooldowns[18960] = { SECRET, SECRET }")
+check("combat: secret cooldown, ready when last seen", anywhere()[0] == "MOONGLADE")
+lua.execute("cooldowns[18960] = { 990, 300 }")
+anywhere()
+lua.execute("cooldowns[18960] = { SECRET, SECRET }")
+check("combat: secret cooldown, on cooldown when last seen", anywhere()[0] == "")
+lua.execute("now = 1300")
+check("combat: secret cooldown, over by now", anywhere()[0] == "MOONGLADE")
+check("combat: Signature doesn't error", TP.Signature(TP) == "MOONGLADE")
+lua.execute("now = 1000; cooldowns[18960] = nil; issecretvalue = nil")
 lua.execute("CH.db.profile.useMoonglade = false")
 check("druid: turned off", anywhere()[0] == "")
 lua.execute("CH.db.profile.useMoonglade = true; known = {}")
@@ -104,6 +129,10 @@ check("transporter: directions", lst[1].text == "Use your Ultrasafe Transporter:
 lua.execute("itemCooldowns[18986] = { 900, 14400 }")
 check("transporter: cooldown left", abs(TP.Once(TP)[1].readyIn - (900 + 14400 - 1000)) < 1e-6, TP.Once(TP)[1].readyIn)
 check("transporters aren't usable from anywhere", anywhere()[0] == "")
+lua.execute("function issecretvalue(v) return v == SECRET end; itemCooldowns[18986] = { SECRET, SECRET }")
+check("transporter: secret cooldown uses the last seen", abs(TP.Once(TP)[1].readyIn - 14300) < 1e-6,
+      TP.Once(TP)[1].readyIn)
+lua.execute("issecretvalue = nil; itemCooldowns[18986] = { 900, 14400 }")
 
 # Recording where you land: only on the destination's own map.
 t = None

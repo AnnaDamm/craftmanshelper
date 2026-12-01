@@ -60,7 +60,7 @@ local defaults = {
         crateKind = "ALL",         -- "Crates" tab: "ALL", "GATHERED" or "CRAFTED"
         crateOwned = false,        -- "Crates" tab: only crates in your bags or bank
         -- The Auction House's "Craftman's" tab: list shown and its filters (UI/AuctionTab.lua)
-        ah = { list = "writs", zone = "ALL", npc = "ALL", level = "ALL", hideDone = true, hideOwned = false,
+        ah = { list = "writs", zone = "ALL", npc = "ALL", level = "ALL", profession = "ALL", hideDone = true, hideOwned = false,
                crateLevel = "ALL", crateKind = "ALL", rowSort = "price",
                writItemCost = false, crateMatCost = false },
         tracker = { shown = true, locked = false }, -- small "next steps" window while a route is active
@@ -246,6 +246,25 @@ function CH:BuildExport()
         end
     end
     return table.concat(lines, "\n"), n, pouches
+end
+
+-- Seconds left of a cooldown that started at `start` and lasts `duration` (0 when ready).
+-- In combat the game can hand addons cooldowns as secret values, which can't be compared or added
+-- (issue #8): then the end time last seen for `key` out of combat is used.
+local cooldownEnds = {}
+function ns.CooldownLeft(key, start, duration)
+    local secret = issecretvalue and ((start ~= nil and issecretvalue(start))
+        or (duration ~= nil and issecretvalue(duration)))
+    if secret then
+        local ends = cooldownEnds[key]
+        return ends and math.max(0, ends - GetTime()) or 0
+    end
+    if not (start and duration) or start == 0 or duration <= 1.5 then -- 1.5: global cooldown
+        cooldownEnds[key] = nil
+        return 0
+    end
+    cooldownEnds[key] = start + duration
+    return math.max(0, start + duration - GetTime())
 end
 
 function ns.FormatDuration(seconds)

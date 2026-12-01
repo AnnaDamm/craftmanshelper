@@ -1267,7 +1267,7 @@ function UI:BuildBuy(container)
     if not ns.Prices.IsAvailable() then
         local scroll = CreateScroll(container, "buy")
         AddAHButtons(scroll, { { "Search writs at the Auction House", "writs",
-            { zone = db.buyZone, npc = db.buyNpc, level = "ALL", hideDone = db.buyHideDone, hideOwned = db.buyHideOwned } } })
+            { zone = db.buyZone, npc = db.buyNpc, level = "ALL", profession = "ALL", hideDone = db.buyHideDone, hideOwned = db.buyHideOwned } } })
         AddLabel(scroll, "This tab needs Auction House prices from Auctionator, TradeSkillMaster, auxForever or " ..
             "SnapPrice, or your searches in the Auction House's Craftman's tab.\n\n" ..
             "Install one of them and scan the Auction House to see which writs are cheapest to buy. " ..
@@ -1376,7 +1376,7 @@ function UI:BuildBuy(container)
     container:AddChild(box)
     local scroll = CreateScroll(box, "buy")
     AddAHButtons(scroll, { { "Search these at the Auction House", "writs",
-        { zone = db.buyZone, npc = db.buyNpc, level = "ALL", hideDone = db.buyHideDone, hideOwned = db.buyHideOwned } } })
+        { zone = db.buyZone, npc = db.buyNpc, level = "ALL", profession = "ALL", hideDone = db.buyHideDone, hideOwned = db.buyHideOwned } } })
     if #list == 0 then
         AddLabel(scroll, "No writs with an Auction House price.\n\n" ..
             "Writs only show up here once your price addon has seen them for sale.", GameFontHighlight)

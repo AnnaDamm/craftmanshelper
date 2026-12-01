@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+
+- **Filter by profession at the Auction House:** the Craftman's tab's Writs and Writ items lists get a Profession
+  dropdown next to Level, the same filters as the All Writs tab. A writ more than one profession can make shows under
+  each of them.
+- **Fixed:** an error while looting or opening your bags in combat with a route active ("attempt to compare ... a
+  secret number value"), most often on druids. Teleport and Hearthstone cooldowns now use the time last seen out of
+  combat.
+
 ## 2.4.0
 
 - **Shortest Path Forever:** when it's installed, it guides your route. Craftman's Helper picks the turn-ins and

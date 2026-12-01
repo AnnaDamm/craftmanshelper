@@ -93,6 +93,9 @@ local function WritPasses(writID, keys, ah, forItems)
     local w = ns.Writs[writID]
     if not K().MatchesKeys(keys, ah.zone, ah.npc) then return false end
     if ah.level ~= "ALL" and w.tier ~= ah.level then return false end
+    -- A writ more than one profession can make passes for each of them (as in All Writs).
+    local prof = ah.profession or "ALL"
+    if prof ~= "ALL" and not tContains(w.profs or {}, prof) then return false end
     local s = CH.Tracker:GetState(writID)
     if forItems then return true end
     if ah.hideDone and s.status == STATUS.DONE then return false end
@@ -181,6 +184,7 @@ local function Entries(list, ah, keyOf)
     end
     return out
 end
+Tab._Entries = Entries -- for the tests
 
 -- What `need` of an item cost: from the last search when there is one, else the price source's
 -- estimate. Returns { price, cost, short = too few listed, listed, at = search time, estimated }.
@@ -439,6 +443,11 @@ function Tab:Build()
                 or "What the writs in your quest log and bags still need."), GameFontHighlightSmall)
         else
             Dropdown(more, "Level", 0.32, levels, levelOrder, ah.level, function(v) ah.level = v; Refresh() end)
+            local profs, profOrder = { ALL = "All professions" }, { "ALL" }
+            for _, p in ipairs(ns.PROFESSIONS) do profs[p] = ns.PROFESSION_NAMES[p]; table.insert(profOrder, p) end
+            if not profs[ah.profession] then ah.profession = "ALL" end
+            Dropdown(more, "Profession", 0.32, profs, profOrder, ah.profession,
+                function(v) ah.profession = v; Refresh() end)
         end
         if ah.list == "writs" then
             for _, box in ipairs({ { "hideDone", "Hide done today" }, { "hideOwned", "Hide writs I have" },

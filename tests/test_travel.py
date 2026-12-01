@@ -34,6 +34,14 @@ ns.CH = CH
 function P(map, x, y, kind) return { kind = kind or "stop", map = map, x = x, y = y } end
 """
 
+def cooldown_helper():
+    """ns.CooldownLeft from Core.lua (Core.lua itself needs the libraries)."""
+    src = (ADDON / "Core.lua").read_text(encoding="utf-8")
+    start = src.index("local cooldownEnds")
+    end = src.index("\nend\n", src.index("function ns.CooldownLeft")) + 5
+    return src[start:end]
+
+
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute(STUBS)
 g = lua.globals()
@@ -178,6 +186,7 @@ C_Container = { GetItemCooldown = function() return cd[1], cd[2] end }
 CH.db.char.hearth = { name = "Ironforge", map = 1455, x = 20, y = 50 }
 CH.db.profile = { useHearth = true }
 """)
+g._load(cooldown_helper(), "Core.lua")
 g._load((ADDON / "Hearth.lua").read_text(encoding="utf-8"), "Hearth.lua")
 H = g.CH.Hearth
 opt = H.GetOption(H)
@@ -186,6 +195,14 @@ lua.execute("cd = { 900, 1800 }")  # used at t=900, 30 min cooldown -> 1700 s le
 check("hearth: cooldown left", abs(H.ReadyIn(H) - 1700) < 1e-6, H.ReadyIn(H))
 lua.execute("cd = { 999, 1.5 }")   # global cooldown only
 check("hearth: global cooldown ignored", H.ReadyIn(H) == 0)
+lua.execute("""cd = { 900, 1800 }""")
+H.ReadyIn(H)
+lua.execute("""SECRET = setmetatable({}, { __le = function() error("compared a secret") end,
+                                          __add = function() error("added a secret") end })
+function issecretvalue(v) return v == SECRET end
+cd = { SECRET, SECRET }""")
+check("hearth: secret cooldown in combat uses the last seen", abs(H.ReadyIn(H) - 1700) < 1e-6, H.ReadyIn(H))
+lua.execute("issecretvalue = nil; cd = { 0, 0 }")
 lua.execute('bind = "Booty Bay"')
 check("hearth: new bind location forgets the old spot", H.GetSpot(H) is None and H.GetOption(H) is None)
 lua.execute('bind = "Ironforge"; count = 0')
