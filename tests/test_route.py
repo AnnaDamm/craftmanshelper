@@ -574,6 +574,34 @@ Route.OnEnteringWorld(Route)
 check("restore: nothing to restore", g.scheduled is None)
 lua.execute("CH.Route.ScheduleTimer = nil")
 
+# Shortest Path Forever guides: the stops go to it, no waypoints of our own; if the player stops
+# its journey, the addon's own arrow takes over.
+reset()
+lua.execute("""
+nav.tomtom = true
+writ(1, "ready", 1437, 50, 55, "Near", "AH"); writ(2, "ready", 1437, 60, 60, "Near2", "AH")
+player.map, player.x, player.y = 1437, 0.5, 0.5
+guided, spfStopped, spfGuiding = 0, false, false
+CH.ShortestPath = {
+    InUse = function() return true end,
+    Stopped = function() return spfStopped end,
+    Guiding = function() return spfGuiding end,
+    Guide = function(self, route, current) guided = guided + 1; spfGuiding = true; spfStopped = false; return true end,
+    Check = function() return false end,
+    Release = function() released = true; spfGuiding = false end,
+}
+""")
+added = g.nav.added
+Route.Plan(Route)
+check("shortest path: route handed over", g.guided >= 1 and g.nav.added == added, (g.guided, g.nav.added - added))
+lua.execute("CH.ShortestPath.Check = function() spfGuiding = false; spfStopped = true; return true end")
+Route.Tick(Route, place(1437, 50, 50))
+check("shortest path stopped: own arrow takes over", g.nav.added > added and g.nav.arrow is not None,
+      g.nav.added - added)
+Route.Clear(Route)
+check("shortest path: released on clear", g.released is True)
+lua.execute("CH.ShortestPath = nil")
+
 # Nothing to deliver.
 lua.execute("nav.tomtom = true; states = {}")
 route = Route.Plan(Route)

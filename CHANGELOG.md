@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.4.0
+
+- **Shortest Path Forever:** when it's installed, it guides your route. Craftman's Helper picks the turn-ins and
+  their order; Shortest Path shows the way to each in its journey window, on the map and minimap, and with its
+  arrow, instead of the addon's own waypoints. Each stop stays until you've delivered its writs. If you stop the
+  journey there, the addon's own arrow takes over, and the Route tab can hand it back. Turn it off under Settings →
+  Route planning.
+- The route tracker hides while Shortest Path guides (can be turned off in Settings).
+
 ## 2.3.0
 
 - **Shop for another character:** the Shopping tab and the Auction House's **Items for my writs** get a

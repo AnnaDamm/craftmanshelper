@@ -2,9 +2,9 @@
 ## Title: Craftman's Helper
 ## Notes: Tracks your daily Craftsman's Writs for Azeroth Commerce Authority / Durotar Supply and Logistics reputation and plans the delivery route.
 ## Author: Emsworth
-## Version: 2.3.0
+## Version: 2.4.0
 ## SavedVariables: CraftmansHelperDB
-## OptionalDeps: TomTom, QuestieDB, Questie, Auctionator, TradeSkillMaster, SnapPrice
+## OptionalDeps: TomTom, QuestieDB, Questie, Auctionator, TradeSkillMaster, SnapPrice, auxForever, ShortestPathForever
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/emsw0rth/craftmanshelper
 ## X-Credits: Travel data (boats, zeppelins, flight lengths) by Glyalith (EllesmereUI); turn-in and flight master data from QuestieDB; LibAHTab by plusmouse (MIT)
@@ -36,6 +36,7 @@ Travel.lua
 FlightPaths.lua
 Hearth.lua
 Teleports.lua
+ShortestPath.lua
 Route.lua
 Tooltips.lua
 Tutorial.lua

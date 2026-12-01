@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.3.0)
+## Features (v2.4.0)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -24,6 +24,10 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
     deliver.
   - A small **route tracker** window shows the next 5 steps while a route is active. Show or hide it with the
     button in the Route tab.
+  - With **Shortest Path Forever** installed, it guides the route instead (Settings → Route planning, on by
+    default): this addon picks the stops and their order, Shortest Path shows the way to each in its journey
+    window, map and minimap lines, and arrow. Each stop stays until its writs are delivered. The route tracker hides
+    while it guides (can be turned off).
   - Under the steps, a button for each writ at the current stop that's still unstarted in your bags: click it to
     start the writ's quest. Or bind a key to **Start the next writ** (Key Bindings → Craftman's Helper).
   - `/writs why` prints the planner's travel times for the current leg.
@@ -122,6 +126,7 @@ The interface version in the TOC is `16001` (WoW: Forever 1.60.1). Check it in-g
 | `CraftmansHelper/RecipeMarks.lua` | Writ icons on trainer and profession recipes |
 | `CraftmansHelper/Minimap.lua` | Minimap button (LibDataBroker + LibDBIcon) |
 | `CraftmansHelper/Nav.lua` | Waypoints: TomTom, or the game's map pin as a fallback |
+| `CraftmansHelper/ShortestPath.lua` | Hands the route to Shortest Path Forever's API when it's installed |
 | `CraftmansHelper/Solver.lua` | Route ordering on any cost (pure Lua): exact for 10 stops or fewer, nearest-neighbour + 2-opt above that |
 | `CraftmansHelper/Travel.lua` | Travel-time graph (riding, flights, boats, zeppelins, tram) and shortest paths |
 | `CraftmansHelper/FlightPaths.lua` | Learns the character's known flight paths when a flight map is opened |

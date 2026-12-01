@@ -896,9 +896,21 @@ function UI:BuildRoute(container)
     local hint = AceGUI:Create("Label")
     hint:SetWidth(240)
     hint:SetFontObject(GameFontHighlightSmall)
-    hint:SetText(CH.Nav:HasTomTom() and C(COLOR.dim, "Waypoints via TomTom.")
-        or C(COLOR.inbags, "TomTom not found: using the map pin (one stop at a time)."))
+    local spf = CH.ShortestPath
+    if spf and spf:InUse() then
+        hint:SetText(spf:Stopped() and C(COLOR.inbags, "Shortest Path Forever stopped guiding this route.")
+            or C(COLOR.dim, "Guided by Shortest Path Forever."))
+    else
+        hint:SetText(CH.Nav:HasTomTom() and C(COLOR.dim, "Waypoints via TomTom.")
+            or C(COLOR.inbags, "TomTom not found: using the map pin (one stop at a time)."))
+    end
     container:AddChild(hint)
+    if Route:IsActive() and spf and spf:InUse() and spf:Stopped() then
+        AddButton(container, "Guide with Shortest Path", 200, function()
+            Route:GuideWithShortestPath()
+            self:Redraw()
+        end)
+    end
 
     local scroll = CreateScroll(container, "route")
     local route = Route.route
@@ -1755,6 +1767,23 @@ function UI:BuildSettings(container)
             "Ultrasafe Transporter: Gadgetzan and Dimensional Ripper - Everlook: the route uses one once, when it's " ..
             "off cooldown and saves time. They can misfire and send you somewhere else, so this is off unless you " ..
             "turn it on.", db.useEngineering == true, function(v) db.useEngineering = v end)
+    end
+    if CH.ShortestPath:Available() then
+        AddCheckBox(scroll, "Guide routes with Shortest Path Forever",
+            "Shortest Path Forever shows the way to each turn-in, in the order this addon plans: its journey " ..
+            "window, map and minimap lines, and arrow, instead of this addon's waypoints and arrow. Each stop stays " ..
+            "until you've delivered its writs.",
+            db.useShortestPath ~= false, function(v)
+                db.useShortestPath = v
+                if CH.Route.route then CH.Route:Plan() end
+            end)
+        AddCheckBox(scroll, "Hide the route tracker while Shortest Path guides",
+            "Shortest Path's journey window shows the way instead. The route tracker's buttons to start writs " ..
+            "are hidden with it.",
+            db.tracker.hideForShortestPath ~= false, function(v)
+                db.tracker.hideForShortestPath = v
+                CH.RouteTracker:Refresh()
+            end)
     end
     AddCheckBox(scroll, "Pick up flight paths on the way",
         "When a flight master you don't know yet is at most a minute off your route, the route goes past them. " ..

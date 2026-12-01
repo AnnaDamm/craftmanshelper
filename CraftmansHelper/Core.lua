@@ -69,6 +69,7 @@ local defaults = {
         useTeleports = true,       -- ... mage city teleports (Teleports.lua), while you carry runes
         useMoonglade = true,       -- ... the druids' Teleport: Moonglade
         useEngineering = false,    -- ... the engineering transporters (they can misfire, so off by default)
+        useShortestPath = true,    -- Shortest Path Forever guides routes when it's installed (ShortestPath.lua)
     },
     char = {
         -- [questID] = server time of the daily reset after which the completion expires.

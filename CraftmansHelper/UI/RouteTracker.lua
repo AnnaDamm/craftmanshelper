@@ -280,7 +280,10 @@ function Tracker:Refresh()
     local route = CH.Route
     local combat = InCombat()
     self.pending = combat or nil
-    local show = Settings().shown and route:IsActive()
+    -- Shortest Path Forever's journey window takes its place while it guides (unless turned off).
+    local spf = CH.ShortestPath
+    local replaced = spf and spf:Guiding() and Settings().hideForShortestPath ~= false
+    local show = Settings().shown and route:IsActive() and not replaced
     if not show then
         if not combat then
             if self.frame then self.frame:Hide() end

@@ -26,6 +26,13 @@ local function SetSaved(active)
     if CH.db and CH.db.char then CH.db.char.routeActive = active or nil end
 end
 
+-- Shortest Path Forever guides the route (ShortestPath.lua) instead of the addon's own waypoints:
+-- installed, turned on, and not stopped by the player.
+local function ShortestPath()
+    local spf = CH.ShortestPath
+    if spf and spf:InUse() and not spf:Stopped() then return spf end
+end
+
 -- A writ belongs on the route when it can be delivered right now, or as soon
 -- as it's started (writ in bags + item in hand).
 local function IsDeliverable(s)
@@ -386,9 +393,13 @@ function Route:Plan(restoring)
         return route
     end
 
+    local spf = ShortestPath()
     for i, stop in ipairs(route.stops) do
         stop.index = i
-        stop.handle = CH.Nav:Add(GROUP, { map = stop.map, x = stop.x, y = stop.y, title = StopTitle(stop) }, false)
+        -- With Shortest Path guiding, it shows the stops; no waypoints of our own.
+        if not spf then
+            stop.handle = CH.Nav:Add(GROUP, { map = stop.map, x = stop.x, y = stop.y, title = StopTitle(stop) }, false)
+        end
     end
     self.route = route
     self.teleportSig = CH.Teleports and CH.Teleports.Signature and CH.Teleports:Signature() or nil
@@ -441,11 +452,25 @@ function Route:RerouteFromHere(stop)
     end
 end
 
+-- Hands the route back to Shortest Path Forever after the player stopped its journey there.
+function Route:GuideWithShortestPath()
+    local spf = CH.ShortestPath
+    if not (self.route and spf and spf:InUse()) then return end
+    CH.Nav:Clear(VIA_GROUP)
+    CH.Nav:Clear(GROUP)
+    for _, stop in ipairs(self.route.stops) do stop.handle = nil end
+    spf:Guide(self.route, self.current, StopTitle)
+    self:SendMessage(ns.MSG_ROUTE)
+end
+
 -- Points the arrow at the next flight master / dock on the way, or at the stop itself.
 function Route:PointArrow()
     CH.Nav:Clear(VIA_GROUP)
     local stop = self:GetCurrent()
     if not stop then return end
+    -- Shortest Path guides: send it the stops from this one on.
+    local spf = ShortestPath()
+    if spf and spf:Guide(self.route, self.current, StopTitle) then return end
     for i = self.viaIndex or 1, #(stop.via or {}) do
         local e = stop.via[i]
         if e.board then
@@ -500,6 +525,16 @@ end
 -- Moves the arrow along the current stop's via steps as you travel.
 -- `here` is for tests; in game it's your current position.
 function Route:Tick(here)
+    -- Shortest Path guides: it moves on by itself. If the player stopped its journey, the addon's
+    -- own arrow takes over.
+    local spf = CH.ShortestPath
+    if spf and spf:InUse() then
+        if spf:Check() then
+            self:PointArrow()
+            self:SendMessage(ns.MSG_ROUTE)
+        end
+        if spf:Guiding() then return end
+    end
     local stop = self:GetCurrent()
     local via = stop and stop.via
     local i = self.viaIndex or 1
@@ -635,6 +670,10 @@ function Route:OnWritsUpdated()
     if not changed then return end
 
     local current = self:GetCurrent()
+    if current and not current.done and CH.ShortestPath and CH.ShortestPath:Guiding() then
+        -- Another stop was delivered: Shortest Path gets the stops still to go.
+        CH.ShortestPath:Guide(route, self.current, StopTitle)
+    end
     if current and current.done then
         local nextIndex
         for i = self.current + 1, #route.stops do
@@ -661,6 +700,7 @@ end
 function Route:Clear(quiet)
     CH.Nav:Clear(VIA_GROUP)
     CH.Nav:Clear(GROUP)
+    if CH.ShortestPath then CH.ShortestPath:Release() end
     if self.ticker and self.CancelTimer then self:CancelTimer(self.ticker) end
     self.route, self.current, self.viaIndex, self.ticker = nil, nil, nil, nil
     SetSaved(false)
