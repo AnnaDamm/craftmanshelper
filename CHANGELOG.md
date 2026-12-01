@@ -8,7 +8,8 @@
   - The same NPC as a stop comes first, then the smallest detour, then the most rep per gold. When you have the
     items already, the price is just the writ.
   - Writs you've bought since show as "you have it now": plan the route again to add them.
-  - Needs prices from Auctionator or TradeSkillMaster. Turn it off with
+  - Needs prices: a price addon, or your own searches in the Craftman's tab. Mage teleports count for the detour
+    too. Turn it off with
     **Settings → Suggest writs to buy along the route**.
 
 ## 2.5.0
