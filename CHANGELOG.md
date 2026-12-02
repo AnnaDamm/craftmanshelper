@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.1
+
+- **Better order for long routes:** routes with more than 10 stops could come out in a slower order, for example
+  flying to Western Plaguelands first while Searing Gorge and the Badlands were right next to you. The planner now
+  moves groups of nearby stops as a whole and tries more starting orders, and finds the quickest order exactly for
+  up to 12 stops. On test maps it now misses the best order about 1 time in 60 instead of 1 in 3, and by at most 2%
+  instead of up to 18%.
+- **"Suggest writs to buy along the route"** is now also a checkbox in the Route tab, under the Plan route button.
+
 ## 2.6.0
 
 - **Worth buying for this route** (contributed by albertlast): after you plan a route, the Route tab lists writs for sale on the Auction House

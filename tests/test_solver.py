@@ -105,6 +105,36 @@ for trial in range(10):
     check(f"heuristic n={n} within 10%", sorted(order) == list(range(1, n + 1)) and length <= best * 1.10 + 1e-6,
           (length, best))
 
+# Clustered stops (a few per zone) with one-way-slower travel, like a real route: the heuristic
+# matches the exact order on nearly every map, and is never far off. Before Or-opt and the
+# restarts it missed on about a third of such maps, by up to 18%.
+lua.execute("""
+function _asym(a, b)
+    local dx, dy = a.wx - b.wx, a.wy - b.wy
+    return 60 + math.sqrt(dx * dx + dy * dy) * ((a.wx < b.wx) and 1.0 or 1.15)
+end""")
+asym = lua.globals()._asym
+hk = ns._SolverInternals.heldKarp
+crng = random.Random(7)
+misses, worst = 0, 0.0
+for trial in range(60):
+    centres = [(crng.uniform(0, 1000), crng.uniform(0, 1000)) for _ in range(4)]
+    pts = []
+    for _ in range(10):
+        cx, cy = crng.choice(centres)
+        pts.append((cx + crng.gauss(0, 60), cy + crng.gauss(0, 60)))
+    start = to_lua_start((crng.uniform(0, 1000), crng.uniform(0, 1000)))
+    lp = to_lua_points(pts)
+    _, exact = hk(lp, start, asym)
+    horder, h = heur(lp, start, asym)
+    if sorted(horder[i] for i in range(1, 11)) != list(range(1, 11)):
+        misses = 99
+    if h > exact + 1e-6:
+        misses += 1
+        worst = max(worst, (h - exact) / exact)
+check("clustered asymmetric maps: heuristic misses at most 3 of 60", misses <= 3, misses)
+check("clustered asymmetric maps: never more than 3% off", worst <= 0.03, f"{worst * 100:.1f}%")
+
 # Large set goes through the heuristic path and stays valid.
 pts = [(rng.uniform(0, 8000), rng.uniform(0, 8000)) for _ in range(25)]
 order, length = solve(pts, (0, 0))

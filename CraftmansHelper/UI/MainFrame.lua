@@ -873,6 +873,19 @@ end
 
 local AddRouteExtras -- below the Buy Writs tab, whose tooltip it shares
 
+-- "Suggest writs to buy along the route", in the Route tab and in Settings.
+local EXTRAS_LABEL = "Suggest writs to buy along the route"
+local EXTRAS_TIP = "After planning, the Route tab lists writs for sale on the Auction House that are delivered at " ..
+    "a stop on the route or close to it. Needs Auction House prices (a price addon, or your searches in the " ..
+    "Craftman's tab)."
+local function SetRouteExtras(v)
+    CH.db.profile.routeExtras = v
+    if CH.Route.route then
+        CH.Route:FindExtras(true)
+        CH.Route:SendMessage(ns.MSG_ROUTE)
+    end
+end
+
 function UI:BuildRoute(container)
     container:SetLayout("Flow")
     local Route = CH.Route
@@ -922,6 +935,24 @@ function UI:BuildRoute(container)
             self:Redraw()
         end)
     end
+
+    -- Under the buttons, on a line of its own (also in Settings).
+    local extras = AceGUI:Create("CheckBox")
+    extras:SetFullWidth(true)
+    extras:SetLabel(EXTRAS_LABEL)
+    extras:SetValue(CH.db.profile.routeExtras)
+    extras:SetCallback("OnValueChanged", function(_, _, v)
+        SetRouteExtras(v)
+        self:Redraw()
+    end)
+    extras:SetCallback("OnEnter", function(widget)
+        GameTooltip:SetOwner(widget.frame, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText(EXTRAS_LABEL, 1, 1, 1)
+        GameTooltip:AddLine(EXTRAS_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    extras:SetCallback("OnLeave", function() GameTooltip:Hide() end)
+    container:AddChild(extras)
 
     local scroll = CreateScroll(container, "route")
     local route = Route.route
@@ -1896,17 +1927,7 @@ function UI:BuildSettings(container)
     AddLabel(scroll, spot and C(COLOR.dim, "Hearthstone: " .. spot.name .. " (location learned).")
         or C(COLOR.inbags, "Hearthstone location not learned yet: use your Hearthstone once, or set it at an innkeeper."),
         GameFontHighlightSmall)
-    AddCheckBox(scroll, "Suggest writs to buy along the route",
-        "After planning, the Route tab lists writs for sale on the Auction House that are delivered at a stop " ..
-        "on the route or close to it. Needs Auction House prices (a price addon, or your searches in the " ..
-        "Craftman's tab).",
-        db.routeExtras, function(v)
-            db.routeExtras = v
-            if CH.Route.route then
-                CH.Route:FindExtras(true)
-                CH.Route:SendMessage(ns.MSG_ROUTE)
-            end
-        end)
+    AddCheckBox(scroll, EXTRAS_LABEL, EXTRAS_TIP, db.routeExtras, SetRouteExtras)
     local fp = CH.FlightPaths:Count()
     AddLabel(scroll, fp > 0 and C(COLOR.dim, string.format("Flight paths known: %d.", fp))
         or C(COLOR.inbags, "No flight paths learned yet: open a flight master's map once on each continent."),

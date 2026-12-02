@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.6.0)
+## Features (v2.6.1)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -132,7 +132,7 @@ The interface version in the TOC is `16001` (WoW: Forever 1.60.1). Check it in-g
 | `CraftmansHelper/Minimap.lua` | Minimap button (LibDataBroker + LibDBIcon) |
 | `CraftmansHelper/Nav.lua` | Waypoints: TomTom, or the game's map pin as a fallback |
 | `CraftmansHelper/ShortestPath.lua` | Hands the route to Shortest Path Forever's API when it's installed |
-| `CraftmansHelper/Solver.lua` | Route ordering on any cost (pure Lua): exact for 10 stops or fewer, nearest-neighbour + 2-opt above that |
+| `CraftmansHelper/Solver.lua` | Route ordering on any cost (pure Lua): exact for 12 stops or fewer; above that, nearest-neighbour from each stop, improved by 2-opt and moving groups of up to 3 stops (Or-opt) |
 | `CraftmansHelper/Travel.lua` | Travel-time graph (riding, flights, boats, zeppelins, tram) and shortest paths |
 | `CraftmansHelper/FlightPaths.lua` | Learns the character's known flight paths when a flight map is opened |
 | `CraftmansHelper/Hearth.lua` | Learns where the Hearthstone takes you; cooldown |

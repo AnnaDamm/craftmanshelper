@@ -9,7 +9,7 @@ local _, ns = ...
 
 local sqrt, floor, huge = math.sqrt, math.floor, math.huge
 
-local EXACT_LIMIT = 10 -- Held-Karp up to this many stops; heuristic above
+local EXACT_LIMIT = 12 -- Held-Karp up to this many stops (12: ~0.03 s); heuristic above
 
 local function dist(a, b)
     if not (a and b) then return 0 end
@@ -123,41 +123,128 @@ local function reverse(order, lo, hi)
     end
 end
 
--- 2-opt for an open path with an optional fixed start: reverse order[i..k]
--- whenever that makes the path cheaper, until no reversal helps. Costs may be
--- asymmetric (a reversed segment is travelled the other way), so each candidate
--- is priced in full rather than by the usual four-edge delta.
+-- The path as points: p[0] = start (nil without one), p[1..n] = the stops in order. F[j] / B[j] =
+-- the cost of p[1..j] travelled forwards / backwards, so any section's cost either way round is a
+-- subtraction. That prices each 2-opt and Or-opt move in constant time, even with asymmetric costs.
+local function edge(a, b, cost)
+    if a == nil or b == nil then return 0 end
+    return cost(a, b)
+end
+
+local function prepare(points, order, start, cost)
+    local n = #order
+    local p, F, B = { [0] = start }, { [1] = 0 }, { [1] = 0 }
+    for j = 1, n do p[j] = points[order[j]] end
+    for j = 2, n do
+        F[j] = F[j - 1] + cost(p[j - 1], p[j])
+        B[j] = B[j - 1] + cost(p[j], p[j - 1])
+    end
+    return p, F, B
+end
+
+-- 2-opt for an open path with an optional fixed start: reverse order[i..k] whenever that makes
+-- the path cheaper, until no reversal helps. A reversed section is travelled the other way, which
+-- costs B instead of F (costs need not be symmetric).
 local function twoOpt(points, order, start, cost)
     local n = #order
-    local current = pathLength(points, order, start, cost)
     local improved = true
     while improved do
         improved = false
+        local p, F, B = prepare(points, order, start, cost)
         for i = 1, n - 1 do
             for k = i + 1, n do
-                reverse(order, i, k)
-                local candidate = pathLength(points, order, start, cost)
-                if candidate < current - 1e-6 then
-                    current = candidate
+                local old = edge(p[i - 1], p[i], cost) + (F[k] - F[i]) + edge(p[k], p[k + 1], cost)
+                local new = edge(p[i - 1], p[k], cost) + (B[k] - B[i]) + edge(p[i], p[k + 1], cost)
+                if new < old - 1e-6 then
+                    reverse(order, i, k)
                     improved = true
-                else
-                    reverse(order, i, k) -- undo
+                    break
+                end
+            end
+            if improved then break end
+        end
+    end
+    return order, pathLength(points, order, start, cost)
+end
+
+-- Or-opt: move a group of 1 to OR_OPT_MAX stops in a row elsewhere in the path, either way
+-- round, whenever that makes it cheaper. 2-opt can only reverse sections, so it can't carry a
+-- cluster of nearby stops (a few in one zone) from the end of the route to the front; this can.
+local OR_OPT_MAX = 3
+
+-- One improving move, or false when there's none.
+local function orOptMove(points, order, start, cost)
+    local n = #order
+    local p, F, B = prepare(points, order, start, cost)
+    for len = 1, math.min(OR_OPT_MAX, n - 1) do
+        for s = 1, n - len + 1 do
+            local e = s + len - 1
+            -- Taking p[s..e] out joins p[s-1] to p[e+1].
+            local gain = edge(p[s - 1], p[s], cost) + edge(p[e], p[e + 1], cost) - edge(p[s - 1], p[e + 1], cost)
+            local inside, flipped = F[e] - F[s], B[e] - B[s]
+            -- Put it between a = p[at] and b = the next stop left (at = 0: before the first).
+            for at = 0, n do
+                if at < s - 1 or at > e then
+                    local a = p[at]
+                    local b = p[at + 1]
+                    local base = edge(a, b, cost)
+                    for flip = 0, (len > 1 and 1 or 0) do
+                        local first, last = p[s], p[e]
+                        if flip == 1 then first, last = p[e], p[s] end
+                        local delta = edge(a, first, cost) + edge(last, b, cost) - base - gain
+                            + (flip == 1 and (flipped - inside) or 0)
+                        if delta < -1e-6 then
+                            local seg, rest = {}, {}
+                            for j = s, e do seg[#seg + 1] = order[j] end
+                            if flip == 1 then
+                                for j = 1, math.floor(#seg / 2) do seg[j], seg[#seg + 1 - j] = seg[#seg + 1 - j], seg[j] end
+                            end
+                            local out = {}
+                            for j = 1, n do
+                                if j < s or j > e then out[#out + 1] = order[j] end
+                                if j == at then for _, v in ipairs(seg) do out[#out + 1] = v end end
+                            end
+                            if at == 0 then
+                                local front = {}
+                                for _, v in ipairs(seg) do front[#front + 1] = v end
+                                for _, v in ipairs(out) do front[#front + 1] = v end
+                                out = front
+                            end
+                            for j = 1, n do order[j] = out[j] end
+                            return true
+                        end
+                    end
                 end
             end
         end
     end
-    return order, current
+    return false
 end
 
+local function orOpt(points, order, start, cost)
+    local moved = false
+    while orOptMove(points, order, start, cost) do moved = true end
+    return order, pathLength(points, order, start, cost), moved
+end
+
+-- 2-opt and Or-opt in turn until neither finds anything better.
+local function improve(points, order, start, cost)
+    local len
+    repeat
+        order, len = twoOpt(points, order, start, cost)
+        local moved
+        order, len, moved = orOpt(points, order, start, cost)
+    until not moved
+    return order, len
+end
+
+-- Tries every point as the first stop (then nearest neighbour from there), improves each, and
+-- keeps the best: one starting order alone often settles on a worse route.
 local function heuristic(points, start, cost)
     cost = cost or dist
-    if start then
-        return twoOpt(points, nearestNeighbour(points, start, nil, cost), start, cost)
-    end
-    -- No fixed start: try every point as the first stop and keep the best.
     local bestOrder, best = nil, huge
     for first = 1, #points do
-        local order, len = twoOpt(points, nearestNeighbour(points, nil, first, cost), nil, cost)
+        local order, len = improve(points, nearestNeighbour(points, start, first, cost), start, cost)
         if len < best then bestOrder, best = order, len end
     end
     return bestOrder, best
