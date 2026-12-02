@@ -56,6 +56,11 @@ local function InsertLink(link)
     if ChatEdit_InsertLink then return ChatEdit_InsertLink(link) end
 end
 
+-- Rows for the Auction House click rule (UI/AuctionTab.lua: Tab:RowClick).
+local function WritClickRow(writID, noPlain)
+    return { id = writID, other = ns.Writs[writID].item, writ = writID, kind = "writ", noPlain = noPlain }
+end
+
 ---------------------------------------------------------------------------
 -- Rows
 ---------------------------------------------------------------------------
@@ -88,8 +93,11 @@ local function ShowTooltip(widget, s, showWrit)
     if t and t.x then
         GameTooltip:AddLine("Click to set a waypoint to the turn-in.", 0.6, 0.6, 0.6)
     end
-    GameTooltip:AddLine(showWrit and "Shift-click to link the writ." or "Shift-click to link the required item.",
-        0.6, 0.6, 0.6)
+    if showWrit then
+        CH.AuctionTab:AddClickHints(WritClickRow(s.id, true))
+    else
+        GameTooltip:AddLine("Shift-click to link the required item.", 0.6, 0.6, 0.6)
+    end
     GameTooltip:Show()
 end
 
@@ -475,6 +483,7 @@ local function WritRow(s, cells, zoneList, showWrit)
             end
         end,
         onClick = function()
+            if showWrit and CH.AuctionTab:RowClick(WritClickRow(s.id, true)) then return end
             if IsModifiedClick("CHATLINK") then
                 local _, link = C_Item.GetItemInfo(showWrit and s.id or s.writ.item)
                 if link then InsertLink(link) end
@@ -1170,7 +1179,7 @@ local function ShowBuyTooltip(widget, e)
         end
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Shift-click to link the writ (e.g. into the Auction House search).", 0.6, 0.6, 0.6)
+    CH.AuctionTab:AddClickHints(WritClickRow(e.writID))
     GameTooltip:Show()
 end
 
@@ -1423,10 +1432,7 @@ function UI:BuildBuy(container)
             cells = BuyCells(e, done),
             onEnter = function(frame) ShowBuyTooltip({ frame = frame }, e) end,
             onClick = function()
-                if IsModifiedClick("CHATLINK") then
-                    local _, link = C_Item.GetItemInfo(e.writID)
-                    if link then InsertLink(link) end
-                end
+                CH.AuctionTab:RowClick(WritClickRow(e.writID))
             end,
         })
     end
@@ -1451,6 +1457,12 @@ local function CrateName(crateID)
     local c = ns.Crates[crateID]
     local name = ItemName(crateID, "Waylaid Crate: " .. c.name)
     return (name:gsub("^Waylaid Crate: ", ""))
+end
+
+-- A crate row for the Auction House click rule: ctrl-click is its cheapest fill.
+local function CrateClickRow(e)
+    local fill = e.best or (e.bundles and e.bundles[1])
+    return { id = e.crateID, other = fill and fill.itemID, kind = "crate" }
 end
 
 local function ShowCrateTooltip(frame, e, owned)
@@ -1500,7 +1512,7 @@ local function ShowCrateTooltip(frame, e, owned)
         GameTooltip:AddDoubleLine("Hand in to", string.format("%s, %s", h.name, h.place), 1, 0.82, 0, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Shift-click to link the crate, ctrl-click to link the cheapest fill.", 0.6, 0.6, 0.6)
+    CH.AuctionTab:AddClickHints(CrateClickRow(e))
     GameTooltip:Show()
 end
 
@@ -1611,16 +1623,7 @@ function UI:BuildCrates(container)
                     cost = e.cost, favor = e.favor, perFavor = e.perFavor, have = have, tie = string.format("%d%s", e.level, e.name),
                 },
                 onEnter = function(frame) ShowCrateTooltip(frame, e, owned) end,
-                onClick = function()
-                    if IsModifiedClick("CHATLINK") then
-                        local id = IsControlKeyDown() and e.best and e.best.itemID or e.crateID
-                        local _, link = C_Item.GetItemInfo(id)
-                        if link then InsertLink(link) end
-                    elseif IsControlKeyDown() and e.best then
-                        local _, link = C_Item.GetItemInfo(e.best.itemID)
-                        if link then InsertLink(link) end
-                    end
-                end,
+                onClick = function() CH.AuctionTab:RowClick(CrateClickRow(e)) end,
             })
         end
     end
@@ -2171,22 +2174,19 @@ function UI:BuildShopping(container)
             C(COLOR.active, string.format("need %d more", missing)),
             C(COLOR.dim, string.format("(have %d of %d)", e.have, e.need)),
             #spare > 0 and ("   " .. C(COLOR.ready, table.concat(spare, ", "))) or ""))
+        local firstWrit = e.writs[1] and e.writs[1].id
+        local clickRow = { id = e.item, other = firstWrit, writ = firstWrit, kind = "item" }
         row:SetCallback("OnEnter", function(widget)
             GameTooltip:SetOwner(widget.frame, "ANCHOR_RIGHT")
             CH.Tooltips.suppress = true
             GameTooltip:SetItemByID(e.item)
             CH.Tooltips.suppress = false
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Shift-click to link (e.g. into the Auction House search).", 0.6, 0.6, 0.6)
+            CH.AuctionTab:AddClickHints(clickRow)
             GameTooltip:Show()
         end)
         row:SetCallback("OnLeave", function() GameTooltip:Hide() end)
-        row:SetCallback("OnClick", function()
-            if IsModifiedClick("CHATLINK") then
-                local _, link = C_Item.GetItemInfo(e.item)
-                if link then InsertLink(link) end
-            end
-        end)
+        row:SetCallback("OnClick", function() CH.AuctionTab:RowClick(clickRow) end)
         scroll:AddChild(row)
         for _, s in ipairs(e.writs) do
             local where = s.turnIn and s.turnIn.name and (s.turnIn.name .. ", " .. (s.zoneName or "?")) or (s.zoneName or "?")

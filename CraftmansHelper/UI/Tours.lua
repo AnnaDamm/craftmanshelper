@@ -176,8 +176,9 @@ local AH = {
               "(not searched yet), * means too few are listed.",
           show = ShowList("writs"), target = AHMark("table") },
         { title = "Buy it",
-          text = "Click a row to open it in the Auction House's Buy screen. " ..
-              "Shift-click links it.",
+          text = "Click a writ or a writ item to search the Buy screen for both in one search. Shift-click " ..
+              "for just that row, ctrl-click for its counterpart: a writ's item, an item's writ, a crate's " ..
+              "cheapest fill or a material's crate. The same clicks work in the addon's own lists.",
           show = ShowList("writs"), target = AHMark("table") },
         { title = "What you already have",
           text = "Items for my writs: what the writs you hold still need.\nMaterials for my crates: every way to " ..

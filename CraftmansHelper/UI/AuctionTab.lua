@@ -269,11 +269,135 @@ function Tab:ShowInBuyScreen(itemID)
         local ok = pcall(AH.SelectBrowseResult, AH, { itemKey = key, minPrice = r and r.p or 0, totalQuantity = r and r.q or 0 })
         if ok then return end
     end
-    local name = C_Item.GetItemNameByID(itemID)
-    local bar = AH.SearchBar
-    if name and bar and bar.SetSearchText and bar.StartSearch then
-        bar:SetSearchText(name)
-        bar:StartSearch()
+    self:SearchText(C_Item.GetItemNameByID(itemID))
+end
+
+-- Searches the default Buy screen for some text, as typed (no quotes, so not an exact match).
+-- Returns whether it did.
+function Tab:SearchText(text)
+    local AH = AuctionHouseFrame
+    local bar = AH and AH:IsShown() and AH.SearchBar
+    if not (text and text ~= "" and bar and bar.SetSearchText and bar.StartSearch) then return false end
+    local buyTab = AH.BuyTab or _G.AuctionHouseFrameBuyTab
+    if buyTab and not bar:IsVisible() then buyTab:Click() end
+    bar:SetSearchText(text)
+    bar:StartSearch()
+    return true
+end
+
+-- The text that finds a writ and the item it asks for in one search: the item's name, which is in
+-- the writ's ("Craftsman's Writ: Unstable Trigger"). Other items with that name in theirs show up too.
+function Tab.WritSearchText(writID)
+    local w = ns.Writs[writID]
+    if not w then return nil end
+    return (C_Item.GetItemNameByID and C_Item.GetItemNameByID(w.item)) or w.name
+end
+
+-- Whether the Auction House's own Buy screen (its search bar) is showing, not another tab.
+function Tab:BuyScreenShown()
+    local AH = AuctionHouseFrame
+    return AH ~= nil and AH:IsShown() and AH.SearchBar ~= nil and AH.SearchBar:IsVisible() and true or false
+end
+
+-- What a row's ctrl-click shows, its counterpart: a writ's item, an item's writ (the first, if
+-- several want it), a crate's cheapest fill (the first without prices), a material's crate.
+function Tab.CtrlClickItem(list, e)
+    if list == "writs" then return ns.Writs[e.id] and ns.Writs[e.id].item end
+    if list == "items" or list == "myitems" then return e.writs and e.writs[1] end
+    if list == "materials" or list == "mymaterials" then return e.crate end
+    if list == "crates" and e.extra and e.extra[1] then
+        local best, bestCost
+        for _, o in ipairs(e.extra[1]) do
+            local cost = QuoteItem(o[1], o[2]).cost
+            if cost and (not bestCost or cost < bestCost) then best, bestCost = o[1], cost end
+        end
+        return best or (e.extra[1][1] and e.extra[1][1][1])
+    end
+end
+
+-- Searches the Buy screen for a writ and its item. allTabs: also when another tab is showing
+-- (our Craftman's tab), else only when the Buy screen's search bar is showing, so a shift-click
+-- with Auctionator's Shopping tab open still goes to Auctionator. Returns whether it searched.
+function Tab:SearchWrit(writID, allTabs)
+    local AH = AuctionHouseFrame
+    if not (AH and AH:IsShown() and AH.SearchBar) then return false end
+    if not allTabs and not AH.SearchBar:IsVisible() then return false end
+    return self:SearchText(Tab.WritSearchText(writID))
+end
+
+---------------------------------------------------------------------------
+-- Clicks, the same in every Auction House list (this tab's, and Buy Writs, All Writs, Shopping and
+-- Crates in the main window):
+--   click        the writ and its item in one search (writ and writ item rows), else the row itself
+--   shift-click  just the row itself
+--   ctrl-click   its counterpart: a writ's item, an item's writ, a crate's cheapest fill, a
+--                material's crate
+-- With the Auction House open they show in its Buy screen; otherwise shift and ctrl link (into chat),
+-- and so they do while Auctionator's Shopping tab shows, which takes the link as its search.
+-- A row: { id, other = the counterpart, writ = the writ whose search also finds its item,
+--          kind = "writ" | "item" | "crate" | "material", inTab = a row of this tab,
+--          noPlain = a plain click does something else (All Writs: a waypoint) }
+---------------------------------------------------------------------------
+
+-- The row for one of this tab's entries.
+function Tab.RowFor(list, e)
+    local kind = (list == "writs" and "writ") or ((list == "items" or list == "myitems") and "item")
+        or (list == "crates" and "crate") or "material"
+    local writ = (kind == "writ" and e.id) or (kind == "item" and e.writs and e.writs[1]) or nil
+    return { id = e.id, other = Tab.CtrlClickItem(list, e), writ = writ, kind = kind, inTab = true }
+end
+
+-- Whether this tab is the one showing at the Auction House.
+function Tab:Showing()
+    return self.holder ~= nil and self.holder:IsVisible() and true or false
+end
+
+-- Handles a click on a row; returns whether it did (alt-clicks, and plain clicks with noPlain or the
+-- Auction House closed, are left to the caller).
+function Tab:RowClick(r)
+    if IsAltKeyDown() then return false end
+    local open = AHOpen()
+    local function Show(id)
+        if not id then return false end
+        if open and (r.inTab or self:BuyScreenShown() or self:Showing()) then
+            self:ShowInBuyScreen(id)
+        else
+            local _, link = C_Item.GetItemInfo(id)
+            if link then K().InsertLink(link) end
+        end
+        return true
+    end
+    if IsControlKeyDown() then return Show(r.other) end
+    if IsModifiedClick("CHATLINK") then return Show(r.id) end
+    if r.noPlain or not open then return false end
+    if not (r.writ and self:SearchWrit(r.writ, true)) then self:ShowInBuyScreen(r.id) end
+    return true
+end
+
+local HINTS = {
+    writ = { click = "the writ and its item", self = "just the writ", other = "just the item",
+             link = "the writ", linkOther = "the item it asks for" },
+    item = { click = "the item and its writ", self = "just the item", other = "just the writ",
+             link = "the item", linkOther = "its writ" },
+    crate = { self = "the crate", other = "its cheapest fill", link = "the crate", linkOther = "its cheapest fill" },
+    material = { self = "the material", other = "the crate it fills", link = "the material",
+                 linkOther = "the crate it fills" },
+}
+
+-- The click hints for a row, as grey tooltip lines.
+function Tab:AddClickHints(r, tooltip)
+    tooltip = tooltip or GameTooltip
+    local h = HINTS[r.kind]
+    local function Line(text) tooltip:AddLine(text, 0.6, 0.6, 0.6) end
+    if r.inTab or AHOpen() then
+        if not r.noPlain then
+            Line(h.click and ("Click to search the Auction House for " .. h.click .. ".")
+                or "Click to open it in the Auction House.")
+        end
+        Line(string.format("Shift-click for %s, ctrl-click for %s.", h.self, h.other))
+    else
+        Line(string.format("Shift-click to link %s%s.", h.link,
+            r.other and (", ctrl-click to link " .. h.linkOther) or ""))
     end
 end
 
@@ -353,8 +477,7 @@ local function ShowRowTooltip(frame, e, q)
         GameTooltip:AddLine("Wanted by " .. #e.writs .. " writs.", 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Click to open it in the Auction House's Buy screen.", 0.6, 0.6, 0.6)
-    GameTooltip:AddLine("Shift-click to link it.", 0.6, 0.6, 0.6)
+    Tab:AddClickHints(Tab.RowFor(Settings().list, e))
     GameTooltip:Show()
 end
 
@@ -581,14 +704,7 @@ function Tab:Build()
             sort = { name = name:lower(), info = e.sortInfo, need = e.need, price = q.price, cost = q.cost, rep = rep or nil,
                      listed = q.listed, tie = string.format("%s%08d", e.sortInfo or "", e.id) },
             onEnter = function(frame) ShowRowTooltip(frame, e, q) end,
-            onClick = function()
-                if IsModifiedClick("CHATLINK") then
-                    local _, link = C_Item.GetItemInfo(e.id)
-                    if link then kit.InsertLink(link) end
-                else
-                    self:ShowInBuyScreen(e.id)
-                end
-            end,
+            onClick = function() self:RowClick(Tab.RowFor(ah.list, e)) end,
         })
     end
     local sortKey, sortDesc, sortBy = kit.TableSort(ah, "row", columns, "price", Refresh)
