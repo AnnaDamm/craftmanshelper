@@ -4,7 +4,7 @@
 ## Author: Emsworth
 ## Version: 2.6.1
 ## SavedVariables: CraftmansHelperDB
-## OptionalDeps: TomTom, QuestieDB, Questie, Auctionator, TradeSkillMaster, SnapPrice, auxForever, ShortestPathForever
+## OptionalDeps: TomTom, QuestieDB, Questie, Auctionator, TradeSkillMaster, SnapPrice, auxForever, NaowhForever, ShortestPathForever
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/emsw0rth/craftmanshelper
 ## X-Credits: Travel data (boats, zeppelins, flight lengths) by Glyalith (EllesmereUI); turn-in and flight master data from QuestieDB; LibAHTab by plusmouse (MIT)

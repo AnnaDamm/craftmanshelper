@@ -1,5 +1,5 @@
--- Auction House price estimates for writ items, from Auctionator, TradeSkillMaster, auxForever or SnapPrice
--- (all optional; "AUTO" uses whichever is installed, in that order).
+-- Auction House price estimates for writ items, from Auctionator, TradeSkillMaster, auxForever, SnapPrice or
+-- Naowh Forever (all optional; "AUTO" uses whichever is installed, in that order).
 local ADDON_NAME, ns = ...
 
 local Prices = {}
@@ -121,9 +121,9 @@ Prices.STALE_DAYS = 3
 -- TSM custom price used when no other is set: latest scan's lowest buyout, else market value.
 Prices.DEFAULT_TSM_PRICE = "first(DBMinBuyout, DBMarket)"
 
-Prices.SOURCES = { "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "SCAN" } -- order tried by "AUTO"
+Prices.SOURCES = { "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "SCAN" } -- order tried by "AUTO"
 Prices.SOURCE_NAMES = { AUCTIONATOR = "Auctionator", TSM = "TradeSkillMaster", AUX = "auxForever",
-                        SNAPPRICE = "SnapPrice", SCAN = "Craftman's Helper searches" }
+                        SNAPPRICE = "SnapPrice", NAOWH = "Naowh Forever", SCAN = "Craftman's Helper searches" }
 
 local function Profile()
     local db = ns.CH and ns.CH.db
@@ -162,6 +162,19 @@ local function SnapPriceData()
         (UnitFactionGroup and UnitFactionGroup("player") or "?")
     local d = realms[key]
     if type(d) == "table" and type(d.prices) == "table" then return d end
+end
+
+-- Naowh Forever's Auction Prices (NaowhForever_QoL/Loot/AuctionPrices.lua), on its global namespace:
+-- AuctionPrice(itemID) -> copper, server time it was seen (its own scan, or the prices shipped with
+-- its release); AuctionScanTime() -> server time of the last scan. When its own scan is over an
+-- hour old it may answer from TSM or Auctionator instead, with a label in place of the time.
+local function NaowhAPI()
+    local api = _G.NaowhForever
+    if type(api) == "table" and type(api.AuctionPrice) == "function" then return api end
+end
+
+local function Now()
+    return (GetServerTime and GetServerTime()) or (time and time()) or 0
 end
 
 local function TSMPriceString()
@@ -227,6 +240,16 @@ local SOURCES = {
     },
 }
 
+SOURCES.NAOWH = {
+    available = function() return NaowhAPI() ~= nil end,
+    get = function(itemID)
+        local ok, price, at = pcall(NaowhAPI().AuctionPrice, itemID)
+        if not ok or type(price) ~= "number" or price <= 0 then return nil end
+        if type(at) ~= "number" or at <= 0 then return price, nil end
+        return price, math.max(0, Now() - at) / 86400
+    end,
+}
+
 -- The source in use: the one chosen in Settings if it's installed, or with "AUTO"
 -- the first installed one. nil when there's none.
 function Prices.ActiveSource()
@@ -266,12 +289,19 @@ end
 -- realm. Its default scan is the incremental "browse" scan (TimeOfLastBrowseScan); the
 -- replicate / GetAll scans are options, so the latest of the three counts.
 -- SnapPrice: its last scan for this realm and faction.
+-- Naowh Forever: its last scan for this realm and faction, or when its release's prices were taken.
 local SCAN_FIELDS = { "TimeOfLastBrowseScan", "TimeOfLastReplicateScan", "TimeOfLastGetAllScan" }
 function Prices.LastFullScan()
     local source = Prices.ActiveSource()
     if source == "SNAPPRICE" then
         local d = SnapPriceData()
         return d and type(d.lastScan) == "number" and d.lastScan > 0 and d.lastScan or nil
+    end
+    if source == "NAOWH" then
+        local api = NaowhAPI()
+        if not (api and type(api.AuctionScanTime) == "function") then return nil end
+        local ok, t = pcall(api.AuctionScanTime)
+        return ok and type(t) == "number" and t > 0 and t or nil
     end
     if source ~= "AUCTIONATOR" then return nil end
     local state = (_G.Auctionator and _G.Auctionator.SavedState) or _G.AUCTIONATOR_SAVEDVARS

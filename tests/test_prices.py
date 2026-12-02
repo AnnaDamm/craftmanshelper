@@ -218,6 +218,30 @@ lua.execute("AuxForeverAPI = nil")
 check("auxForever chosen but not installed: no prices", P.ActiveSource() is None)
 lua.execute("ns.CH.db.profile.priceSource = 'AUTO'; Auctionator = nil; SnapPriceDB = nil")
 
+# Naowh Forever: its NaowhForever.AuctionPrice, after SnapPrice in auto.
+lua.execute("""GetServerTime = function() return 1700086400 end
+NaowhForever = {
+    AuctionPrice = function(id)
+        if id == 1 then return 6600, 1700000000 elseif id == 2 then return 3000, "TSM" elseif id == 3 then error("boom") end
+    end,
+    AuctionScanTime = function() return 1700000000 end }""")
+check("auto picks Naowh Forever", P.ActiveSource() == "NAOWH" and P.SourceName() == "Naowh Forever")
+price, age = P.GetItemPrice(1)
+check("Naowh Forever: lowest buyout, aged by when it was seen", price == 6600 and abs(age - 1) < 1e-9, (price, age))
+price, age = P.GetItemPrice(2)
+check("Naowh Forever: TSM/Auctionator fallback has no age", price == 3000 and age is None, (price, age))
+check("Naowh Forever: erroring item gives no price", P.GetItemPrice(3) is None)
+check("Naowh Forever: last scan", P.LastFullScan() == 1700000000)
+lua.execute("NaowhForever.AuctionScanTime = nil")
+check("Naowh Forever: no scan time without its function", P.LastFullScan() is None)
+e = P.GetWritEstimate(100, True)
+check("Naowh Forever: writ + item cost", e is not None and e.writMissing and e.cost == 6600, e and e.cost)
+lua.execute("SnapPriceDB = { realms = { ['Doomhowl - Alliance'] = { prices = { [1] = 9000 }, lastScan = 1700000000 } } }")
+check("SnapPrice still before Naowh Forever", P.ActiveSource() == "SNAPPRICE")
+lua.execute("SnapPriceDB = nil; ns.CH.db.profile.priceSource = 'NAOWH'; NaowhForever = { }")
+check("Naowh Forever chosen, Auction Prices module off: no prices", P.ActiveSource() is None)
+lua.execute("ns.CH.db.profile.priceSource = 'AUTO'; NaowhForever = nil; GetServerTime = nil")
+
 # Coin pouch cashback
 lua.execute("""Auctionator = AuctionatorStub; TSM_API = nil
 prices = { [1] = 14239, [2] = 2500, [100] = 1000, [200] = 1000 }
