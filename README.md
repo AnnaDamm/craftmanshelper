@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.5.0)
+## Features (v2.6.0)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -46,13 +46,16 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
   pouches will give, and `/writs pouches` and Settings show what your pouches have given you so far.
 - **Buy Writs** tab: a table of the writs on the Auction House (name, level, price of writ + required items,
   rep per gold, where you already have it), 20 per page. Click a column title to sort by it. Filter by turn-in
-  continent, zone and NPC, and hide writs you carry or have done today. Shows when Auctionator or SnapPrice last did a full scan.
+  continent, zone and NPC, and hide writs you carry or have done today, by you or one of your other characters.
+  Shows when Auctionator or SnapPrice last did a full scan.
   - Picks the cheapest writs to buy to reach your next standing today, counting the writs you already have.
 - **Craftman's tab in the Auction House:** lists of writs, writ items, Waylaid Crates and crate materials, with the
   same filters as the addon's own tabs (writs and writ items by profession, too), plus **Items for my writs** (what the writs you hold still need) and
   **Materials for my crates** (every fill for the crates in your bags). **Search** looks each item up in turn and shows the
-  lowest price, how many are listed and what the amount you need costs. Click a row to open it in the Auction House's
-  own Buy screen. The searches are also a price source: newer than your price addon's price, or the only one without a
+  lowest price, how many are listed and what the amount you need costs. Click a writ or writ item to search the
+  Auction House's own Buy screen for both in one search, shift-click for just that row, ctrl-click for its
+  counterpart (a writ's item, an item's writ, a crate's cheapest fill, a material's crate). The same clicks work in
+  the addon's own lists while the Auction House is open. The searches are also a price source: newer than your price addon's price, or the only one without a
   price addon. Buy Writs, Shopping and Crates get a "Search at the Auction House" button while it's open.
 - **TradeSkillMaster and auxForever:** both hide the game's Auction House window behind their own. A **Craftman's**
   button in their window (next to TSM's "WoW UI", or in aux's top bar) switches to the game's window on the

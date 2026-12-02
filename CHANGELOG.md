@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.6.0
 
-- **Worth buying for this route:** after you plan a route, the Route tab lists writs for sale on the Auction House
+- **Worth buying for this route** (contributed by albertlast): after you plan a route, the Route tab lists writs for sale on the Auction House
   that are delivered at an NPC the route already visits, or at most 5 minutes out of the way, for example
   "Iron Buckle - Kixxle, Wetlands: at stop 2. 1g 20s, 104 rep/g". Chat tells you how many there are.
   - The same NPC as a stop comes first, then the smallest detour, then the most rep per gold. When you have the
@@ -11,6 +11,14 @@
   - Needs prices: a price addon, or your own searches in the Craftman's tab. Mage teleports count for the detour
     too. Turn it off with
     **Settings → Suggest writs to buy along the route**.
+- **Find the writ and its item in one search:** at the Auction House, click a writ or a writ item to search for both
+  together. Shift-click for just that row, ctrl-click for its counterpart: a writ's item, an item's writ, a crate's
+  cheapest fill or a material's crate. The same clicks work in the Craftman's tab, Buy Writs, All Writs, Shopping and
+  Crates.
+- **Hide done today by another character** (based on jurinmaxim's idea): Buy Writs' "Hide done today" can count the
+  writs done by one of your other characters, or any of them, for example while you shop on a bank alt for your main.
+- Writs the server shows as done today are now saved even when the addon didn't see the turn-in, so your other
+  characters know about them.
 
 ## 2.5.0
 
