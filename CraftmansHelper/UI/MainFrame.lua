@@ -1672,7 +1672,8 @@ AddRouteExtras = function(parent, route)
     AddHeading(parent, string.format("Worth buying for this route (%d)", #list))
     AddLabel(parent, C(COLOR.dim, string.format("Writs for sale on the Auction House that are delivered at a " ..
         "stop on this route, or at most %d min out of the way. Price = the writ plus the items it asks for " ..
-        "(just the writ when you have the items). Shift-click a writ to link it, e.g. into the Auction House search.",
+        "(just the writ when you have the items). At the Auction House, click a writ to search for it and its " ..
+        "item, shift-click for just the writ, ctrl-click for just the item.",
         math.floor(ns.RouteExtras.DETOUR_LIMIT / 60))), GameFontHighlightSmall)
 
     local rows, bought = {}, 0
@@ -1705,12 +1706,7 @@ AddRouteExtras = function(parent, route)
                 ShowBuyTooltip({ frame = frame }, e, string.format("%s (%.1f, %.1f): %s", x.zoneName or "?",
                     x.x, x.y, where))
             end,
-            onClick = function()
-                if IsModifiedClick("CHATLINK") then
-                    local _, link = C_Item.GetItemInfo(x.writID)
-                    if link then InsertLink(link) end
-                end
-            end,
+            onClick = function() CH.AuctionTab:RowClick(WritClickRow(x.writID)) end,
         })
     end
     SortRows(rows, sortKey, desc)
@@ -1902,8 +1898,15 @@ function UI:BuildSettings(container)
         GameFontHighlightSmall)
     AddCheckBox(scroll, "Suggest writs to buy along the route",
         "After planning, the Route tab lists writs for sale on the Auction House that are delivered at a stop " ..
-        "on the route or close to it. Needs prices from Auctionator or TradeSkillMaster.",
-        db.routeExtras, function(v) db.routeExtras = v end)
+        "on the route or close to it. Needs Auction House prices (a price addon, or your searches in the " ..
+        "Craftman's tab).",
+        db.routeExtras, function(v)
+            db.routeExtras = v
+            if CH.Route.route then
+                CH.Route:FindExtras(true)
+                CH.Route:SendMessage(ns.MSG_ROUTE)
+            end
+        end)
     local fp = CH.FlightPaths:Count()
     AddLabel(scroll, fp > 0 and C(COLOR.dim, string.format("Flight paths known: %d.", fp))
         or C(COLOR.inbags, "No flight paths learned yet: open a flight master's map once on each continent."),
