@@ -40,6 +40,11 @@ local function IsDeliverable(s)
     return s.status == STATUS.INBAGS and s.have >= s.need
 end
 
+-- Turn-ins at the same spot (to ~1% of the map) are one stop, whatever the data source.
+function ns.StopKey(map, x, y)
+    return string.format("%d:%d:%d", map, math.floor(x + 0.5), math.floor(y + 0.5))
+end
+
 local function PlayerFactionLetter()
     local f = UnitFactionGroup("player")
     return (f == "Alliance" and "A") or (f == "Horde" and "H") or nil
@@ -195,8 +200,7 @@ function Route:Build(noMage)
             elseif only and s.continentID ~= only then
                 table.insert(elsewhere, s)
             else
-                -- Same spot (to ~1% of the map) = same stop, whatever the data source.
-                local key = string.format("%d:%d:%d", t.map, math.floor(t.x + 0.5), math.floor(t.y + 0.5))
+                local key = ns.StopKey(t.map, t.x, t.y)
                 local stop = stopsByKey[key]
                 if not stop then
                     stop = { kind = "stop", key = key, name = t.name, map = t.map, x = t.x, y = t.y,
@@ -364,7 +368,7 @@ function Route:Build(noMage)
 
     return { legs = legs, stops = flat, seconds = total, unroutable = unroutable, excluded = excluded,
              elsewhere = elsewhere, continent = only, fromPlayer = start ~= nil, graph = graph, hearthAt = hearthAt,
-             teleportAt = teleportAt }
+             teleportAt = teleportAt, start = start, inn = hearthAt and inn, faction = faction }
 end
 
 ---------------------------------------------------------------------------
@@ -416,8 +420,27 @@ function Route:Plan(restoring)
         #route.stops, #route.stops == 1 and "" or "s",
         route.continent and (" in " .. ns.ContinentName(route.continent)) or "", math.max(1, math.floor((route.seconds or 0) / 60 + 0.5)),
         CH.Nav:HasTomTom() and "" or " Install TomTom to see every stop on the map."))
+    self:FindExtras(restoring)
     self:SendMessage(ns.MSG_ROUTE)
     return route
+end
+
+-- Writs for sale on the Auction House that are delivered along the route (RouteExtras.lua),
+-- kept in route.extras for the Route tab, with a line in chat.
+function Route:FindExtras(quiet)
+    local route = self.route
+    route.extras = nil
+    if not (CH.db.profile.routeExtras and ns.RouteExtras) then return end
+    route.extras = ns.RouteExtras.Find(route, route.faction)
+    local n, atStops = #route.extras, 0
+    for _, x in ipairs(route.extras) do
+        if x.stop then atStops = atStops + 1 end
+    end
+    if n > 0 and not quiet then
+        CH:Print(string.format("%d writ%s for sale on the Auction House %s delivered along this route%s. " ..
+            "See the Route tab.", n, n == 1 and "" or "s", n == 1 and "is" or "are",
+            atStops > 0 and string.format(" (%d at NPCs you already visit)", atStops) or ""))
+    end
 end
 
 -- Where you are, as a located place (nil in instances / unknown positions).

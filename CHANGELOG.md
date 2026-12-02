@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Worth buying for this route:** after you plan a route, the Route tab lists writs for sale on the Auction House
+  that are delivered at an NPC the route already visits, or at most 5 minutes out of the way, for example
+  "Iron Buckle - Kixxle, Wetlands: at stop 2. 1g 20s, 104 rep/g". Chat tells you how many there are.
+  - The same NPC as a stop comes first, then the smallest detour, then the most rep per gold. When you have the
+    items already, the price is just the writ.
+  - Writs you've bought since show as "you have it now": plan the route again to add them.
+  - Needs prices: a price addon, or your own searches in the Craftman's tab. Mage teleports count for the detour
+    too. Turn it off with
+    **Settings → Suggest writs to buy along the route**.
+
 ## 2.5.0
 
 - **Filter by profession at the Auction House:** the Craftman's tab's Writs and Writ items lists get a Profession

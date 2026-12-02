@@ -225,6 +225,26 @@ lua.execute("toys = {}")
 check("hearth: none at all", H.ReadyIn(H) is None and H.GetOption(H) is None)
 lua.execute("PlayerHasToy = nil")
 
+# Searching backwards gives the same times as searching forwards from every node, also with
+# one-way boats, flights and teleports.
+lua.execute("""ns.Transports = { { kind = 'boat', from = { map = 1439, x = 60, y = 50 }, to = { map = 1438, x = 10, y = 50 } } }
+ns.TRANSPORT_SECONDS = { boat = 240 }
+ns.FlightMasters = { [1] = { name = 'F1', map = 1440, x = 10, y = 10 }, [2] = { name = 'F2', map = 1441, x = 90, y = 90 } }""")
+for label, opts in (("", "{ speed = 7 }"),
+                    (", with a teleport", "{ speed = 7, teleports = { { name = 'TP', map = 1437, x = 90, y = 10 } } }")):
+    graph = T.NewGraph(lua.eval(opts))
+    for pt in [(1437, 50, 50), (1439, 20, 20), (1438, 50, 50), (1440, 80, 20), (1441, 10, 90)]:
+        T.AddNode(graph, g.P(*pt))
+    n = len(graph.nodes)
+    fwd = {i: T.Search(graph, graph.nodes[i]) for i in range(1, n + 1)}
+    worst = 0
+    for j in range(1, n + 1):
+        back = T.Search(graph, graph.nodes[j], True)
+        for i in range(1, n + 1):
+            worst = max(worst, abs(back.seconds[i] - fwd[i].seconds[j]))
+    check("reverse search matches forward" + label, worst < 1e-6, worst)
+lua.execute("ns.Transports = {}; ns.FlightMasters = {}")
+
 # Faction links: a Horde player never boards an Alliance boat, and vice versa.
 lua.execute("""ns.Transports = {
     { kind = 'boat', faction = 'A', from = { map = 1437, x = 5, y = 60 }, to = { map = 1438, x = 70, y = 55 } },

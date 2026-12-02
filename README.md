@@ -33,6 +33,8 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
   - `/writs why` prints the planner's travel times for the current leg.
   - An active route is planned again after a `/reload` or relog.
   - Shows the route's reputation, and how much is still to go as you deliver.
+  - **Worth buying for this route:** writs for sale on the Auction House that are delivered at an NPC the route
+    already visits, or at most 5 minutes out of the way, with price and rep per gold.
   - Uses only your faction's boats, zeppelins and tram.
 - Click a writ, or a zone heading, to set waypoints to its turn-ins.
 - Writ tooltips show an estimated Auction House price and the reputation per gold spent, using prices from
@@ -133,6 +135,7 @@ The interface version in the TOC is `16001` (WoW: Forever 1.60.1). Check it in-g
 | `CraftmansHelper/Hearth.lua` | Learns where the Hearthstone takes you; cooldown |
 | `CraftmansHelper/Teleports.lua` | Mage, druid and engineering teleports the route may use; where they land |
 | `CraftmansHelper/Route.lua` | Builds stops from deliverable writs, orders them by travel time, directions, follows the route |
+| `CraftmansHelper/RouteExtras.lua` | Writs for sale delivered along a planned route, and the detour each one costs |
 | `CraftmansHelper/UI/MainFrame.lua` | AceGUI window |
 | `CraftmansHelper/UI/RouteTracker.lua` | Small movable "next steps" window, with buttons to start the current stop's writs |
 | `CraftmansHelper/Bindings.xml` | The "Start the next writ" key binding |
@@ -190,6 +193,9 @@ skycutter / tram link, the player and the stops, and runs Dijkstra between them.
   in-game). Each one is a direction ("Ride into Tanaris (Thousand Needles 74.9, 93.3)") with the arrow on it. From
   Thousand Needles, Un'Goro Crater is reached through Tanaris. Capital gates are for their own faction, and the
   Searing Gorge gate only counts with the Key to Searing Gorge.
+- Writs worth buying for a route: each turn-in spot's detour is the extra time of its cheapest place in the route
+  (between two stops, or after the last), from searches forward from each route point and backwards to each stop.
+  A detour that needs more "travel to ..." guesses than the leg it replaces doesn't count.
 - Teldrassil, the Riverglades and Zephras Isle count as islands. Landmasses with no known link get a 15-minute fallback.
 
 Transport links and flight lengths are Glyalith's WoW Forever data. Re-import them with

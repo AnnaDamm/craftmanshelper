@@ -40,7 +40,7 @@ function UnitLevel() return 60 end
 
 -- Addon object / modules
 CH = { Print = function(self, msg) table.insert(printed, msg) end,
-       db = { char = { flightPaths = {} } } }
+       db = { char = { flightPaths = {} }, profile = {} } }
 function CH:NewModule(name)
     local m = { name = name }
     function m:SendMessage(msg) table.insert(sent, msg) end
@@ -84,7 +84,7 @@ lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute(STUBS)
 g = lua.globals()
 lua.execute("function _load(src, name) local f = assert(loadstring(src, name)); f('CraftmansHelper', ns) end")
-for f in ("Solver.lua", "Travel.lua", "Route.lua", "FlightPaths.lua"):
+for f in ("Solver.lua", "Travel.lua", "Route.lua", "FlightPaths.lua", "RouteExtras.lua"):
     g._load((ADDON / f).read_text(encoding="utf-8"), f)
 Route = g.CH.Route
 same = lua.eval("rawequal")  # lupa wrappers don't compare Lua tables by identity
@@ -502,6 +502,94 @@ lua.execute("tpOnce[1].readyIn = 100000")
 route = Route.Build(Route)
 check("transporter: not while on cooldown", route.teleportAt is None and route.seconds >= 900, route.seconds)
 lua.execute("CH.Teleports = nil")
+
+# --- Writs worth buying for the route ------------------------------------------------
+# You in the Wetlands; stops "Near" (50, 60) and "Far" (90, 50). Writs for sale:
+#   11 at Near's NPC, 12 between the two stops (items in bags), 18 a minute past Far;
+#   not listed: 13 on another continent, 14 done today, 15 no price, 16 Horde-only, 17 too far.
+reset()
+lua.execute("""
+ns.Writs = {}
+for id = 1, 18 do ns.Writs[id] = { name = "W" .. id, item = 100 + id, count = 1, tier = "EXPERT" } end
+priced = { [11] = true, [12] = true, [13] = true, [14] = true, [16] = true, [17] = true, [18] = true }
+ns.Prices = {
+    IsAvailable = function() return true end,
+    Cashback = function() return 0 end,
+    RepPerGold = function(rep, net) return rep / (net / 10000) end,
+    GetWritBuyEstimate = function(id)
+        if not priced[id] then return nil end
+        return { writID = id, writPrice = 100, itemCost = 900, cost = 1000, cashback = 0, net = 1000, rep = 125,
+                 repPerGold = 1250 }
+    end,
+}
+player.map, player.x, player.y = 1437, 0.5, 0.5
+writ(1, "ready", 1437, 50, 60, "Near", "AH")
+writ(2, "ready", 1437, 90, 50, "Far", "AH")
+writ(11, "available", 1437, 50.2, 60.2, "Near", "AH", 0)
+writ(12, "available", 1437, 70, 55, "Mid", "AH", 1)
+writ(13, "available", 1440, 50, 50, "Ash", "AH", 0)
+writ(14, "done", 1437, 50, 60, "Near", "AH", 0)
+writ(15, "available", 1437, 60, 60, "NoPrice", "AH", 0)
+writ(16, "available", 1437, 52, 60, "Horde", "H", 0)
+writ(17, "available", 1431, 50, 50, "Dusk", "AH", 0)
+writ(18, "available", 1437, 50, 95, "Past", "AH", 0)
+CH.db.profile.routeExtras = true
+""")
+route = Route.Plan(Route)
+check("extras: route", stop_names(route) == ["Near", "Far"], stop_names(route))
+ex = route.extras
+ids = [ex[i].writID for i in range(1, len(ex) + 1)]
+check("extras: the right writs", sorted(ids) == [11, 12, 18], ids)
+check("extras: furthest last", ids[-1] == 18, ids)
+by = {ex[i].writID: ex[i] for i in range(1, len(ex) + 1)}
+check("extras: same NPC is a stop", by[11].stop is not None and by[11].stop.name == "Near" and by[11].detour == 0)
+check("extras: on the way", by[12].stop is None and by[12].detour < 30, by[12].detour)
+check("extras: small detour", 30 < by[18].detour < 300, by[18].detour)
+check("extras: items in bags cost just the writ", by[12].e.haveItems and by[12].e.cost == 100, by[12].e.cost)
+check("extras: graph left as it was", all(route.graph.nodes[i].kind != "extra" for i in range(1, len(route.graph.nodes) + 1)))
+check("extras: chat line", any("3 writs for sale" in str(p) and "1 at NPCs" in str(p) for p in g.printed.values()),
+      list(g.printed.values()))
+Route.Clear(Route)
+
+# With the Hearthstone: a turn-in next to the inn is close, though far from where you are.
+lua.execute("""
+states = {}
+writ(1, "ready", 1437, 50, 55, "Near", "AH"); writ(2, "ready", 1440, 50, 50, "Over", "AH")
+writ(12, "available", 1440, 54, 50, "ByInn", "AH", 0)
+hearthOpt = { name = "Inn Town", map = 1440, x = 52, y = 50, readyIn = 0 }
+CH.Hearth = { GetOption = function() return hearthOpt end }
+""")
+route = Route.Plan(Route)
+ex = route.extras
+check("extras: after the Hearthstone", route.hearthAt == 2 and len(ex) == 1 and ex[1].writID == 12 and ex[1].detour < 30,
+      (route.hearthAt, [(ex[i].writID, ex[i].detour) for i in range(1, len(ex) + 1)]))
+Route.Clear(Route)
+lua.execute("CH.Hearth = nil")
+
+# A leg with no known link (a 15-minute guess): a writ just before that jump costs no extra
+# guess, so it's on the way; one that would need a second guess isn't.
+lua.execute("""
+states = {}
+writ(1, "ready", 1437, 50, 52, "A", "AH"); writ(2, "ready", 1440, 50, 50, "B", "AH")
+writ(12, "available", 1437, 56, 52, "BeforeJump", "AH", 0)
+writ(13, "available", 1438, 50, 50, "Island", "AH", 0)
+""")
+route = Route.Plan(Route)
+ex = route.extras
+got = {ex[i].writID: ex[i].detour for i in range(1, len(ex) + 1)}
+check("extras: shared guess cancels out", stop_names(route) == ["A", "B"] and 12 in got and got[12] < 30, got)
+check("extras: no extra guesses", 13 not in got, got)
+Route.Clear(Route)
+
+lua.execute("CH.db.profile.routeExtras = false")
+route = Route.Plan(Route)
+check("extras: setting off", route.extras is None)
+Route.Clear(Route)
+lua.execute("CH.db.profile.routeExtras = true; ns.Prices.IsAvailable = function() return false end")
+route = Route.Plan(Route)
+check("extras: none without prices", len(route.extras) == 0)
+Route.Clear(Route)
+lua.execute("CH.db.profile.routeExtras = nil; ns.Prices = nil; ns.Writs = {}")
 
 # Back to the three-stop set used below.
 reset()
