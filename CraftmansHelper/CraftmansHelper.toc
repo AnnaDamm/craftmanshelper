@@ -2,7 +2,7 @@
 ## Title: Craftman's Helper
 ## Notes: Tracks your daily Craftsman's Writs for Azeroth Commerce Authority / Durotar Supply and Logistics reputation and plans the delivery route.
 ## Author: Emsworth
-## Version: 2.6.1
+## Version: 2.7.0
 ## SavedVariables: CraftmansHelperDB
 ## OptionalDeps: TomTom, QuestieDB, Questie, Auctionator, TradeSkillMaster, SnapPrice, auxForever, ShortestPathForever
 ## X-License: GPL-3.0

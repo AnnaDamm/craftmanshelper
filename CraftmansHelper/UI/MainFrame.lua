@@ -1248,26 +1248,50 @@ local function BuyCells(e, done)
     return { name, C(COLOR.dim, ns.TIER_NAMES[w.tier]), price, repPerGold, OwnedText(OwnedWrit(e.writID)) }
 end
 
--- The line above the Buy Writs table on reaching your next standing, as an InteractiveLabel:
--- click it to show only the writs it picks (planSet), or all of them again.
+-- The line above the Buy Writs table on reaching your reputation goal or next standing
+-- (Rep.GoalPlan), as an InteractiveLabel: click it to show only the writs it picks (planSet), or all
+-- of them again.
 local function AddPlanLine(parent, plan, planSet, onToggle)
     local db = CH.db.profile
     local N = ns.Rep.Number
     local after = plan.have > 0 and string.format(" after the %s from writs you have", N(plan.have)) or ""
+    local writs = plan.writs and C(COLOR.ready, string.format("%s%d writ%s", plan.short and "all " or "",
+        #plan.writs, #plan.writs == 1 and "" or "s"))
+    -- Money back from the coin pouches: always shown for a goal, else as Settings count it.
+    local back = plan.writs and (plan.goal and plan.pouch or (plan.cost - plan.net)) or 0
+    local price
+    if plan.writs then
+        price = ns.FormatMoneyIcons(plan.cost)
+        if back ~= 0 then
+            local left = plan.cost - back
+            price = price .. " (" .. (left > 0 and ns.FormatMoneyIcons(left) or "nothing") ..
+                " after the coin pouches)"
+        end
+    end
+    local clickHint = C(COLOR.dim, planSet and "  Click to show every writ again." or "  Click to show only these.")
     local text
-    if plan.need <= 0 then
+    if plan.goal then
+        local goal = "Your goal of " .. C(COLOR.ready, N(plan.goal)) .. " reputation"
+        if plan.need <= 0 then
+            text = C(COLOR.ready, string.format("The writs you have already give %s of your %s reputation goal.",
+                N(plan.have), N(plan.goal)))
+        elseif plan.short then
+            text = string.format("%s needs %s more%s, more than every writ for sale gives today. " ..
+                "Most you can get: %s reputation from %s for %s.", goal, C(COLOR.ready, N(plan.need)), after,
+                C(COLOR.ready, N(plan.rep)), writs, price) .. clickHint
+        elseif plan.writs then
+            text = string.format("%s needs %s more%s. Cheapest way: %s for %s.", goal, C(COLOR.ready, N(plan.need)),
+                after, writs, price) .. clickHint
+        else
+            text = string.format("%s needs %s more%s: there are no writs for sale to buy today.", goal,
+                C(COLOR.ready, N(plan.need)), after)
+        end
+    elseif plan.need <= 0 then
         text = C(COLOR.ready, string.format("The writs you have already get you to %s (%s of the %s reputation needed).",
             plan.nextName, N(plan.have), N(plan.toGo)))
     elseif plan.writs then
-        local price = ns.FormatMoneyIcons(plan.cost)
-        if plan.net ~= plan.cost then
-            price = price .. " (" .. (plan.net > 0 and ns.FormatMoneyIcons(plan.net) or "nothing") ..
-                " after the coin pouches)"
-        end
         text = string.format("%s is %s reputation away%s. Cheapest way there: %s for %s.", plan.nextName,
-            C(COLOR.ready, N(plan.need)), after,
-            C(COLOR.ready, string.format("%d writ%s", #plan.writs, #plan.writs == 1 and "" or "s")), price)
-        text = text .. C(COLOR.dim, planSet and "  Click to show every writ again." or "  Click to show only these.")
+            C(COLOR.ready, N(plan.need)), after, writs, price) .. clickHint
     else
         text = string.format("%s is %s reputation away%s: more than all %d writs for sale give today.",
             plan.nextName, C(COLOR.ready, N(plan.need)), after, plan.forSale)
@@ -1281,15 +1305,18 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
         l:SetCallback("OnClick", onToggle)
         l:SetCallback("OnEnter", function(widget)
             GameTooltip:SetOwner(widget.frame, "ANCHOR_TOPLEFT")
-            GameTooltip:SetText("Cheapest way to " .. plan.nextName, 1, 1, 1)
+            GameTooltip:SetText(plan.goal and (plan.short and "Most reputation you can buy today" or
+                ("Cheapest way to " .. N(plan.goal) .. " reputation")) or ("Cheapest way to " .. plan.nextName),
+                1, 1, 1)
             for _, e in ipairs(plan.writs) do
                 local w = ns.Writs[e.writID]
                 GameTooltip:AddDoubleLine(ItemName(w.item, w.name) .. "  " .. C(COLOR.dim, ns.TIER_NAMES[w.tier]),
                     ns.FormatMoneyIcons(e.cost), 1, 1, 1, 1, 1, 1)
             end
             GameTooltip:AddDoubleLine("Total", ns.FormatMoneyIcons(plan.cost), 1, 0.82, 0, 1, 1, 1)
-            if plan.net ~= plan.cost then
-                GameTooltip:AddDoubleLine("Coin pouches back", "-" .. ns.FormatMoneyIcons(plan.cost - plan.net),
+            if back ~= 0 then
+                GameTooltip:AddDoubleLine("Coin pouches back", "-" .. ns.FormatMoneyIcons(back), 1, 0.82, 0, 1, 1, 1)
+                GameTooltip:AddDoubleLine("After the coin pouches", ns.FormatMoneyIcons(plan.cost - back),
                     1, 0.82, 0, 1, 1, 1)
             end
             GameTooltip:AddDoubleLine("Reputation", N(plan.rep), 1, 0.82, 0, 1, 1, 1)
@@ -1297,6 +1324,7 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
             GameTooltip:AddLine("Writs you have or have done today aren't counted again: each one can be " ..
                 "turned in once a day. Prices are the writ plus the items it asks for" ..
                 (ns.Prices.CashbackOn() and ", and the cheapest way counts the coin pouch you get back. " or ". ") ..
+                (plan.goal and "Coin pouches are the average gold they've given. " or "") ..
                 RepBonusNote(),
                 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
@@ -1304,6 +1332,55 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
         l:SetCallback("OnLeave", function() GameTooltip:Hide() end)
     end
     parent:AddChild(l)
+    -- What a goal does for your standing.
+    local outlook = plan.goal and ns.Rep.Outlook(plan.short and (plan.have + plan.rep) or plan.goal)
+    if outlook then AddLabel(parent, C(COLOR.dim, outlook), GameFontHighlightSmall) end
+end
+
+-- The "Reputation goal" box above the Buy Writs plan line: a number plans for that much
+-- reputation, empty plans for the next standing. Saved per character.
+local GOAL_TIP = "Type how much reputation you want and press Enter: the line below works out the cheapest " ..
+    "writs to buy for it, with the price before and after the coin pouches they give. The writs you have " ..
+    "count toward it first. Leave it empty for your next standing."
+local function AddGoalBox(parent, onChange)
+    local row = AceGUI:Create("SimpleGroup")
+    row:SetFullWidth(true)
+    row:SetLayout("Flow")
+    local box = AceGUI:Create("EditBox")
+    box:SetLabel("Reputation goal (empty: your next standing)")
+    box:SetWidth(260)
+    local goal = ns.Rep.Goal()
+    box:SetText(goal and tostring(goal) or "")
+    box:SetCallback("OnEnterPressed", function(widget, _, text)
+        if ns.Rep.SetGoal(text) == false then
+            CH:Print("A reputation goal is a whole number, like 2500.")
+            local g = ns.Rep.Goal()
+            widget:SetText(g and tostring(g) or "")
+            return
+        end
+        onChange()
+    end)
+    box:SetCallback("OnEnter", function(widget)
+        GameTooltip:SetOwner(widget.frame, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText("Reputation goal", 1, 1, 1)
+        GameTooltip:AddLine(GOAL_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    box:SetCallback("OnLeave", function() GameTooltip:Hide() end)
+    row:AddChild(box)
+    if goal then
+        local clear = AddButton(row, "Clear", 80, function()
+            ns.Rep.SetGoal("")
+            onChange()
+        end)
+        clear:SetCallback("OnEnter", function(widget)
+            GameTooltip:SetOwner(widget.frame, "ANCHOR_TOPLEFT")
+            GameTooltip:SetText("Back to planning for your next standing", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        clear:SetCallback("OnLeave", function() GameTooltip:Hide() end)
+    end
+    parent:AddChild(row)
 end
 
 function UI:BuildBuy(container)
@@ -1402,8 +1479,8 @@ function UI:BuildBuy(container)
         if db.buySort == "have" then return OwnedText(OwnedWrit(e.writID)) ~= "" and 1 or 0 end
     end
 
-    -- The cheapest writs to the next standing; "show only these" overrides the other filters.
-    local plan = ns.Rep.NextStandingPlan()
+    -- The cheapest writs to your goal or the next standing; "show only these" overrides the other filters.
+    local plan = ns.Rep.GoalPlan(ns.Rep.Goal())
     local planSet
     if db.buyPlanOnly and plan and plan.writs and #plan.writs > 0 and plan.need > 0 then
         planSet = {}
@@ -1452,6 +1529,7 @@ function UI:BuildBuy(container)
         return
     end
 
+    AddGoalBox(scroll, Refilter)
     if plan then
         AddPlanLine(scroll, plan, planSet, function()
             db.buyPlanOnly = not planSet

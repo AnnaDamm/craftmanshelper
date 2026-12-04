@@ -142,21 +142,31 @@ function Rep.Cheapest(entries, need)
     return out
 end
 
--- How to reach your next standing today, or nil (standing unknown, or at the top):
---   { nextName, toGo = rep to the next standing, have = rep from the writs you have
---     (quest log, bags and bank), need = toGo - have,
+-- How to reach a reputation goal today, or nil (no goal given and your standing is unknown or at
+-- the top). goal = an amount of reputation; nil = what's left to your next standing.
+--   { goal (when given), nextName (without a goal), toGo = the goal or the rep to the next standing,
+--     have = rep from the writs you have (quest log, bags and bank), need = toGo - have,
 --     writs, cost, rep = the cheapest writs to buy for the rest (when need > 0 and it can be done),
---     net = cost minus their coin pouches (picked on that),
---     forSale = how many writs you could buy (when it can't) }
+--     net = cost minus their coin pouches as Settings count them (picked on that),
+--     pouch = their coin pouches whatever the Settings say, after = cost - pouch,
+--     forSale = how many writs you could buy (when it can't),
+--     short = true when a goal is more than every writ for sale gives today: then writs, cost,
+--       rep, net, pouch and after are for all of them }
 -- Writs you have or have done today aren't bought again: each can be turned in once a day.
-function Rep.NextStandingPlan()
-    local st = Rep.Standing()
-    if not (st and st.nextName) then return nil end
+function Rep.GoalPlan(goal)
+    local out
+    if goal then
+        out = { goal = goal, toGo = goal }
+    else
+        local st = Rep.Standing()
+        if not (st and st.nextName) then return nil end
+        out = { nextName = st.nextName, toGo = st.max - st.value }
+    end
     local held = Rep.Held()
-    local out = { nextName = st.nextName, toGo = st.max - st.value, have = held.rep + held.bank.rep }
+    out.have = held.rep + held.bank.rep
     out.need = out.toGo - out.have
     if out.need <= 0 then return out end
-    local entries = {}
+    local entries, all = {}, 0
     for writID in pairs(ns.Writs) do
         local s = CH.Tracker:GetState(writID)
         local owned = s.inLog or (s.writsInBags or 0) > 0 or (s.writsTotal or 0) > 0
@@ -165,21 +175,56 @@ function Rep.NextStandingPlan()
             if e and e.cost and e.rep then
                 -- Picked on the cost after the coin pouch; one that pays for itself counts as free.
                 table.insert(entries, { writID = writID, cost = math.max(0, e.net or e.cost), rep = e.rep, e = e })
+                all = all + e.rep
             end
         end
     end
     local pick = Rep.Cheapest(entries, out.need)
+    if not pick then
+        out.forSale = #entries
+        -- A goal you set: the most you can get today. (Your next standing just says it's too far.)
+        if goal and #entries > 0 then
+            pick = Rep.Cheapest(entries, all)
+            out.short = true
+        end
+    end
     if pick then
-        out.writs, out.rep, out.cost, out.net = {}, pick.rep, 0, 0
+        local Pouch = ns.Prices.PouchGold or function() return 0 end
+        out.writs, out.rep, out.cost, out.net, out.pouch = {}, pick.rep, 0, 0, 0
         for _, p in ipairs(pick.writs) do
             table.insert(out.writs, p.e)
             out.cost = out.cost + p.e.cost
             out.net = out.net + (p.e.net or p.e.cost)
+            out.pouch = out.pouch + Pouch(p.writID)
         end
-    else
-        out.forSale = #entries
+        out.after = out.cost - out.pouch
     end
     return out
+end
+
+-- How to reach your next standing today (Rep.GoalPlan without a goal).
+function Rep.NextStandingPlan()
+    return Rep.GoalPlan(nil)
+end
+
+-- The reputation goal typed in the Buy Writs tab, or nil (none: plan for the next standing).
+function Rep.Goal()
+    local g = CH.db and CH.db.char and CH.db.char.repGoal
+    return (type(g) == "number" and g > 0) and g or nil
+end
+
+-- Sets it from what was typed ("2,500", "2500", "" = none). Returns the goal, or false when the
+-- text isn't a whole number above 0 (the goal is left as it was).
+function Rep.SetGoal(text)
+    text = (text or ""):gsub("[%s,%.]", "")
+    if text == "" then
+        CH.db.char.repGoal = nil
+        return nil
+    end
+    local n = tonumber(text)
+    if not n or n < 1 or n ~= math.floor(n) or n > 10000000 then return false end
+    CH.db.char.repGoal = n
+    return n
 end
 
 local function Number(n)

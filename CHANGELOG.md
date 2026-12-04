@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.0
+
+- **Reputation goal in Buy Writs:** type how much reputation you want above the list, and it works out the
+  cheapest writs to buy for it, for example "Your goal of 2,500 reputation needs 1,975 more after the 525 from
+  writs you have. Cheapest way: 14 writs for 52g (21g after the coin pouches)."
+  - Shows the price before and after the coin pouches those writs give, whether or not Settings count the pouch
+    in rep per gold.
+  - Writs you have count toward it first, and writs done today aren't picked. Your Diplomat rank is included.
+  - More than every writ for sale gives today? It plans the most you can get, from all of them.
+  - Click the line to show only those writs, and hover it for each writ's price and the coin pouches back. A line
+    under it says what the goal does for your standing.
+  - Saved per character. Clear it to plan for your next standing again.
+
 ## 2.6.1
 
 - **Better order for long routes:** routes with more than 10 stops could come out in a slower order, for example

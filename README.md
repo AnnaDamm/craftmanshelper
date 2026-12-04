@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting ord
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.6.1)
+## Features (v2.7.0)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -49,6 +49,8 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
   continent, zone and NPC, and hide writs you carry or have done today, by you or one of your other characters.
   Shows when Auctionator or SnapPrice last did a full scan.
   - Picks the cheapest writs to buy to reach your next standing today, counting the writs you already have.
+  - **Reputation goal:** type an amount of reputation instead, and it picks the cheapest writs for that, with the
+    price before and after the coin pouches they give. More than today's writs give? It plans the most you can get.
 - **Craftman's tab in the Auction House:** lists of writs, writ items, Waylaid Crates and crate materials, with the
   same filters as the addon's own tabs (writs and writ items by profession, too), plus **Items for my writs** (what the writs you hold still need) and
   **Materials for my crates** (every fill for the crates in your bags). **Search** looks each item up in turn and shows the

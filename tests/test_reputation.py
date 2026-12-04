@@ -151,5 +151,38 @@ plan = R.NextStandingPlan()
 check("plan: coin pouch paying it all back", plan.cost == 700 and plan.net == -200
       and [e.writID for e in plan.writs.values()] == [6], (plan.cost, plan.net))
 
+# A reputation goal you type in Buy Writs (saved per character).
+check("goal: none set", R.Goal() is None)
+check("goal: typed with a thousands separator", R.SetGoal("2,500") == 2500 and R.Goal() == 2500, R.Goal())
+check("goal: not a number is refused, the old goal stays", R.SetGoal("lots") is False and R.Goal() == 2500)
+check("goal: a dot as the thousands separator", R.SetGoal("1.250") == 1250 and R.SetGoal("2,500") == 2500)
+check("goal: zero is refused", R.SetGoal("0") is False and R.Goal() == 2500)
+check("goal: empty clears it", R.SetGoal("") is None and R.Goal() is None)
+
+# Writs you have (1, 2, 3 and 4 in the bank) are worth 525; 6 is the only one for sale (700, net 700 - 900).
+plan = R.GoalPlan(400)
+check("goal plan: writs you have are enough", plan.goal == 400 and plan.need == 400 - 525 and plan.writs is None,
+      (plan.goal, plan.need))
+plan = R.GoalPlan(560)
+check("goal plan: buys the one writ for sale",
+      plan.need == 35 and [e.writID for e in plan.writs.values()] == [6] and plan.cost == 700 and not plan.short,
+      (plan.need, plan.cost, plan.short))
+check("goal plan: coin pouches whatever the Settings say", plan.pouch == 3490 and plan.after == 700 - 3490,
+      (plan.pouch, plan.after))
+check("goal plan: net still as the Settings count it", plan.net == -200, plan.net)
+check("goal plan: no next standing involved", plan.nextName is None)
+plan = R.GoalPlan(5000)
+check("goal plan: too much for today plans the most you can get",
+      plan.short and plan.need == 5000 - 525 and plan.forSale == 1 and plan.rep == 75 and plan.cost == 700
+      and plan.pouch == 3490, (plan.short, plan.need, plan.forSale, plan.rep))
+check("next standing plan doesn't stretch to what's for sale", R.NextStandingPlan().short is None)
+lua.execute("standing.nextReactionThreshold = standing.currentReactionThreshold")
+check("goal plan works at the top standing", R.GoalPlan(600).writs is not None and R.NextStandingPlan() is None)
+lua.execute("standing.nextReactionThreshold = 9000")
+lua.execute("ns.Prices.GetWritBuyEstimate = function() return nil end")
+plan = R.GoalPlan(5000)
+check("goal plan: nothing for sale", plan.writs is None and not plan.short and plan.forSale == 0,
+      (plan.writs, plan.short, plan.forSale))
+
 print(f"\n{'FAILED' if failures else 'All passed'} ({failures} failure(s))")
 sys.exit(1 if failures else 0)
