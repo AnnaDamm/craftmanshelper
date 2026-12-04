@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Naowh Forever prices** (contributed by Llyth): Naowh Forever's Auction Prices can now be the price source (Settings → Price source,
+  or Automatic when no other price addon is installed). Writ tooltips, Buy Writs and the Route tab's worth-buying
+  list use its lowest buyout for the writ and its item, so you get the full cost and rep per gold. Buy Writs shows
+  when it last scanned.
+
 ## 2.7.0
 
 - **Reputation goal in Buy Writs:** type how much reputation you want above the list, and it works out the

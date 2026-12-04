@@ -38,7 +38,7 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
   - Uses only your faction's boats, zeppelins and tram.
 - Click a writ, or a zone heading, to set waypoints to its turn-ins.
 - Writ tooltips show an estimated Auction House price and the reputation per gold spent, using prices from
-  Auctionator, TradeSkillMaster (any TSM custom price string), auxForever (its Value) or SnapPrice (lowest buyout from its last full scan). Optionally includes the writ's own price.
+  Auctionator, TradeSkillMaster (any TSM custom price string), auxForever (its Value), SnapPrice (lowest buyout from its last full scan) or Naowh Forever (lowest buyout from its Auction Prices scan). Optionally includes the writ's own price.
 - **Coin pouch cashback (optional):** with Settings → "Include the coin pouch in rep per gold" (off by default),
   the Coin Pouch each turn-in gives is counted as money back in rep per gold and the cheapest way to your next
   standing ("profit" when it pays more than the writ costs). Starts from Wowhead's
@@ -47,7 +47,7 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
 - **Buy Writs** tab: a table of the writs on the Auction House (name, level, price of writ + required items,
   rep per gold, where you already have it), 20 per page. Click a column title to sort by it. Filter by turn-in
   continent, zone and NPC, and hide writs you carry or have done today, by you or one of your other characters.
-  Shows when Auctionator or SnapPrice last did a full scan.
+  Shows when Auctionator, SnapPrice or Naowh Forever last scanned.
   - Picks the cheapest writs to buy to reach your next standing today, counting the writs you already have.
   - **Reputation goal:** type an amount of reputation instead, and it picks the cheapest writs for that, with the
     price before and after the coin pouches they give. More than today's writs give? It plans the most you can get.
@@ -122,7 +122,7 @@ The interface version in the TOC is `16001` (WoW: Forever 1.60.1). Check it in-g
 | `CraftmansHelper/Tracker.lua` | Writ state (done today / in log / in bags / ready), daily reset, turn-in learning |
 | `CraftmansHelper/Alts.lua` | Writs and writ items on each character's bags and bank (account-wide) |
 | `CraftmansHelper/Questie.lua` | Optional runtime turn-in lookup in QuestieDB (`_G.LibQuestieDB`) |
-| `CraftmansHelper/Prices.lua` | Optional Auction House price estimates via Auctionator's, TSM's or auxForever's API, or SnapPrice's saved scan; reputation per tier; coin pouch averages |
+| `CraftmansHelper/Prices.lua` | Optional Auction House price estimates via Auctionator's, TSM's, auxForever's or Naowh Forever's API, or SnapPrice's saved scan; reputation per tier; coin pouch averages |
 | `CraftmansHelper/AHScan.lua` | Searches the Auction House one item at a time and keeps the results (a price source) |
 | `CraftmansHelper/UI/AuctionTab.lua` | The "Craftman's" tab in the Auction House (tab button from LibAHTab, MIT), and its buttons in TradeSkillMaster's and auxForever's windows |
 | `CraftmansHelper/Tutorial.lua` | Guided tours: dims the screen around the part being explained, step card with Back / Next / Close |
