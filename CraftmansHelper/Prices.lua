@@ -1,5 +1,5 @@
--- Auction House price estimates for writ items, from Auctionator, TradeSkillMaster, auxForever, SnapPrice or
--- Naowh Forever (all optional; "AUTO" uses whichever is installed, in that order).
+-- Auction House price estimates for writ items, from Auctionator, TradeSkillMaster, auxForever, SnapPrice,
+-- Naowh Forever or Mastercraft (all optional; "AUTO" uses whichever is installed, in that order).
 local ADDON_NAME, ns = ...
 
 local Prices = {}
@@ -121,9 +121,10 @@ Prices.STALE_DAYS = 3
 -- TSM custom price used when no other is set: latest scan's lowest buyout, else market value.
 Prices.DEFAULT_TSM_PRICE = "first(DBMinBuyout, DBMarket)"
 
-Prices.SOURCES = { "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "SCAN" } -- order tried by "AUTO"
+Prices.SOURCES = { "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "MASTERCRAFT", "SCAN" } -- order tried by "AUTO"
 Prices.SOURCE_NAMES = { AUCTIONATOR = "Auctionator", TSM = "TradeSkillMaster", AUX = "auxForever",
-                        SNAPPRICE = "SnapPrice", NAOWH = "Naowh Forever", SCAN = "Craftman's Helper searches" }
+                        SNAPPRICE = "SnapPrice", NAOWH = "Naowh Forever", MASTERCRAFT = "Mastercraft",
+                        SCAN = "Craftman's Helper searches" }
 
 local function Profile()
     local db = ns.CH and ns.CH.db
@@ -162,6 +163,47 @@ local function SnapPriceData()
         (UnitFactionGroup and UnitFactionGroup("player") or "?")
     local d = realms[key]
     if type(d) == "table" and type(d.prices) == "table" then return d end
+end
+
+-- Mastercraft (by Shadowblade) has no API for other addons; its saved data is global and
+-- account-wide: MastercraftDB.prices["<realm>-<faction>"] = { lastScan = unix time, items =
+-- { [itemID] = { p = lowest buyout per item in copper, t = unix time it was seen, n = number
+-- listed, tiers = { { price, qty }, ... } cheapest first, gone = true once it is off the AH } }.
+-- Mastercraft scans only the items it needs, one at a time, so a price is per item and its own
+-- time matters more than the last scan. Read defensively: nothing here is a published API.
+local function MastercraftBook()
+    local db = _G.MastercraftDB
+    local books = type(db) == "table" and db.prices
+    if type(books) ~= "table" then return nil end
+    local faction = (UnitFactionGroup and UnitFactionGroup("player")) or "?"
+    local realm = (GetRealmName and GetRealmName()) or "?"
+    local book = books[realm .. "-" .. faction]
+    if type(book) == "table" and type(book.items) == "table" then return book end
+    -- Mastercraft shortens Forever's realm names ("EU Realm 1 PvP" -> "eu-pvp"), so the key is
+    -- rarely GetRealmName(). Take this faction's books, never the other faction's: the only one
+    -- there is, or else the most recently scanned one whose key names this realm's region and
+    -- type, both ("eu" alone would match every EU realm). Guessing between realms would price
+    -- writs from another realm's Auction House, so when nothing matches there is no price.
+    local suffix = "-" .. faction
+    local only, count, best = nil, 0, nil
+    for key, b in pairs(books) do
+        if type(key) == "string" and key:sub(-#suffix) == suffix
+            and type(b) == "table" and type(b.items) == "table" then
+            count, only = count + 1, b
+            local prefix, words, all = key:sub(1, -#suffix - 1):lower(), 0, true
+            for word in realm:lower():gmatch("%a+") do
+                if word ~= "realm" then -- the one word every Forever realm name has
+                    words = words + 1
+                    if not prefix:find(word, 1, true) then all = false end
+                end
+            end
+            if all and words > 0 and (not best or (b.lastScan or 0) > (best.lastScan or 0)) then
+                best = b
+            end
+        end
+    end
+    if count == 1 then return only end
+    return best
 end
 
 -- Naowh Forever's Auction Prices (NaowhForever_QoL/Loot/AuctionPrices.lua), on its global namespace:
@@ -250,6 +292,24 @@ SOURCES.NAOWH = {
     end,
 }
 
+SOURCES.MASTERCRAFT = {
+    available = function()
+        local book = MastercraftBook()
+        return book ~= nil and next(book.items) ~= nil
+    end,
+    get = function(itemID)
+        local book = MastercraftBook()
+        local e = book and book.items[itemID]
+        if type(e) ~= "table" or e.gone then return nil end
+        local price = tonumber(e.p)
+        if not price or price <= 0 then return nil end
+        local seen = tonumber(e.t) or tonumber(book.lastScan)
+        local age
+        if seen and seen > 0 then age = math.max(0, Now() - seen) / 86400 end
+        return price, age
+    end,
+}
+
 -- The source in use: the one chosen in Settings if it's installed, or with "AUTO"
 -- the first installed one. nil when there's none.
 function Prices.ActiveSource()
@@ -290,6 +350,8 @@ end
 -- replicate / GetAll scans are options, so the latest of the three counts.
 -- SnapPrice: its last scan for this realm and faction.
 -- Naowh Forever: its last scan for this realm and faction, or when its release's prices were taken.
+-- Mastercraft: its last scan for this realm and faction (it scans per item, so each price also
+-- carries its own time, which is what GetItemPrice reports as the age).
 local SCAN_FIELDS = { "TimeOfLastBrowseScan", "TimeOfLastReplicateScan", "TimeOfLastGetAllScan" }
 function Prices.LastFullScan()
     local source = Prices.ActiveSource()
@@ -302,6 +364,10 @@ function Prices.LastFullScan()
         if not (api and type(api.AuctionScanTime) == "function") then return nil end
         local ok, t = pcall(api.AuctionScanTime)
         return ok and type(t) == "number" and t > 0 and t or nil
+    end
+    if source == "MASTERCRAFT" then
+        local book = MastercraftBook()
+        return book and type(book.lastScan) == "number" and book.lastScan > 0 and book.lastScan or nil
     end
     if source ~= "AUCTIONATOR" then return nil end
     local state = (_G.Auctionator and _G.Auctionator.SavedState) or _G.AUCTIONATOR_SAVEDVARS
