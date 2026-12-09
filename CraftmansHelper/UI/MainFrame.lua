@@ -1106,6 +1106,11 @@ local function PriceSourceText()
         local t = P.LastFullScan()
         return C(COLOR.dim, "Prices from Mastercraft (lowest buyout, aged by when it last saw each item). " ..
             (t and ("Last Auction House scan: " .. Ago(time() - t) .. ".") or "No Auction House scan yet."))
+    elseif key == "CRAFTPROFIT" then
+        local t = P.LastFullScan()
+        return C(COLOR.dim, "Prices from CraftProfit (what crafting costs when you know the recipe and that's " ..
+            "cheaper, else its Auction House price). " ..
+            (t and ("Last Auction House scan: " .. Ago(time() - t) .. ".") or ""))
     elseif key == "SCAN" then
         return C(COLOR.dim, "Prices from your searches in the Auction House's Craftman's tab.")
     end
@@ -1114,7 +1119,7 @@ local function PriceSourceText()
         return C(COLOR.inbags, P.SOURCE_NAMES[pref] .. " isn't installed, so there are no prices.")
     end
     return C(COLOR.inbags, "No prices yet: search in the Auction House's Craftman's tab, or install Auctionator, " ..
-        "TradeSkillMaster, auxForever, SnapPrice, Naowh Forever or Mastercraft.")
+        "TradeSkillMaster, auxForever, SnapPrice, Naowh Forever, Mastercraft or CraftProfit.")
 end
 
 -- Filter keys for a writ's turn-in: zone name, its continent, and NPC (name + zone, since names can repeat).
@@ -1411,7 +1416,7 @@ function UI:BuildBuy(container)
         AddAHButtons(scroll, { { "Search writs at the Auction House", "writs",
             { zone = db.buyZone, npc = db.buyNpc, level = "ALL", profession = "ALL", hideDone = db.buyHideDone, hideOwned = db.buyHideOwned } } })
         AddLabel(scroll, "This tab needs Auction House prices from Auctionator, TradeSkillMaster, auxForever, " ..
-            "SnapPrice, Naowh Forever or Mastercraft, or your searches in the Auction House's Craftman's tab.\n\n" ..
+            "SnapPrice, Naowh Forever, Mastercraft or CraftProfit, or your searches in the Auction House's Craftman's tab.\n\n" ..
             "Install one of them and scan the Auction House to see which writs are cheapest to buy. " ..
             "You can choose the price source in the Settings tab.", GameFontHighlight)
         AddLabel(scroll, "\n" .. PriceSourceText(), GameFontHighlightSmall)
@@ -1907,8 +1912,9 @@ function UI:BuildSettings(container)
     end
     source:SetList({ AUTO = "Automatic (whichever is installed)", AUCTIONATOR = Label("AUCTIONATOR"), TSM = Label("TSM"),
                      AUX = Label("AUX"), SNAPPRICE = Label("SNAPPRICE"), NAOWH = Label("NAOWH"),
-                     MASTERCRAFT = Label("MASTERCRAFT"), SCAN = "Only my Craftman's tab searches" },
-        { "AUTO", "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "MASTERCRAFT", "SCAN" })
+                     MASTERCRAFT = Label("MASTERCRAFT"), CRAFTPROFIT = Label("CRAFTPROFIT"),
+                     SCAN = "Only my Craftman's tab searches" },
+        { "AUTO", "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "MASTERCRAFT", "CRAFTPROFIT", "SCAN" })
     source:SetValue(db.priceSource or "AUTO")
     source:SetCallback("OnValueChanged", function(_, _, v) db.priceSource = v; self:Redraw() end)
     scroll:AddChild(source)

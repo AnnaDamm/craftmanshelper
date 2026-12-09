@@ -307,6 +307,69 @@ lua.execute("MastercraftDB = nil")
 check("Mastercraft chosen but not installed: no prices", P.ActiveSource() is None)
 lua.execute("ns.CH.db.profile.priceSource = 'AUTO'; GetServerTime = nil")
 
+# CraftProfit: its global API, after Mastercraft in auto. A writ item this character can craft is priced at
+# its crafting cost when that's cheaper than buying it.
+lua.execute("""cpAges = { [1] = 86400, [2] = 2 * 86400, [10] = 3 * 86400, [11] = 86400 }
+CraftProfit = {
+    buy = { [1] = 5000, [2] = 1200, [100] = 900 },
+    recipes = { [1] = 501, [2] = 502, [3] = 503, [4] = 504 },
+    ecos = {
+        [501] = { cost = 6000, costComplete = true, quantity = 2, reagents = { { itemID = 10 }, { itemID = 11 } } },
+        [502] = { cost = 5000, costComplete = true, quantity = 1, reagents = { { itemID = 10 } } },
+        [503] = { cost = 700, costComplete = false, quantity = 1, reagents = {} },
+        [504] = { cost = 300, costComplete = true, quantity = 1.5, reagents = { { itemID = 11 } } },
+    },
+    Sources = { Resolve = function() return { key = 'craftprofit' } end },
+    Scanner = { GetLastScan = function() return 1700000000 end },
+}
+function CraftProfit:GetReagentCost(itemID) return self.buy[itemID], 'ah' end
+function CraftProfit:GetPriceAge(itemID) return cpAges[itemID] end
+CraftProfit.Calc = {
+    GetCraftRecipe = function(_, itemID) return CraftProfit.recipes[itemID] end,
+    Get = function(_, recipeID) return CraftProfit.ecos[recipeID] end,
+}""")
+check("auto picks CraftProfit", P.ActiveSource() == "CRAFTPROFIT" and P.SourceName() == "CraftProfit")
+price, age = P.GetItemPrice(1)
+check("CraftProfit: crafting cheaper than buying, per item made, aged by its oldest reagent",
+      price == 3000 and abs(age - 3) < 1e-9, (price, age))
+price, age = P.GetItemPrice(2)
+check("CraftProfit: buying cheaper than crafting, aged like its AH price", price == 1200 and abs(age - 2) < 1e-9,
+      (price, age))
+check("CraftProfit: a recipe with an unpriced reagent doesn't count", P.GetItemPrice(3) is None)
+price, age = P.GetItemPrice(4)
+check("CraftProfit: craftable but not on the AH, extra items per craft counted", price == 200, price)
+check("CraftProfit: neither on the AH nor craftable gives no price", P.GetItemPrice(5) is None)
+check("CraftProfit: last scan of its own scanner", P.LastFullScan() == 1700000000)
+e = P.GetWritEstimate(100, True)
+check("CraftProfit: writ at its AH price + item at its crafting cost", e.writIncluded and e.cost == 900 + 3000,
+      e and e.cost)
+
+lua.execute("""CraftProfit.Sources.Resolve = function() return { key = 'auctionator' } end
+Auctionator = { SavedState = { TimeOfLastBrowseScan = 1600000000 } }""")
+check("CraftProfit on Auctionator: Auctionator's last scan", P.LastFullScan() == 1600000000)
+lua.execute("CraftProfit.Sources.Resolve = function() return { key = 'tsm' } end")
+check("CraftProfit on TSM: no last scan", P.LastFullScan() is None)
+lua.execute("Auctionator = nil")
+
+# Parts of CraftProfit missing or failing must not error.
+for broken in ("CraftProfit.Calc = nil", "CraftProfit.Calc = { GetCraftRecipe = function() error('x') end, Get = function() end }",
+               "CraftProfit.GetPriceAge = nil", "CraftProfit.Sources = nil",
+               "CraftProfit.GetReagentCost = function() error('x') end"):
+    lua.execute(broken)
+    check("CraftProfit: " + broken[:44], P.GetItemPrice(5) is None and P.LastFullScan() is None)
+lua.execute("CraftProfit = { GetReagentCost = function() return 4321 end }")
+check("CraftProfit: AH price only, no age", P.GetItemPrice(1)[0] == 4321 and P.GetItemPrice(1)[1] is None,
+      P.GetItemPrice(1))
+
+lua.execute("""MastercraftDB = { prices = { ["Doomhowl-Alliance"] =
+    { lastScan = 1700000000, items = { [1] = { p = 5500, t = 1700000000 } } } } }""")
+check("Mastercraft still before CraftProfit", P.ActiveSource() == "MASTERCRAFT")
+lua.execute("MastercraftDB = nil; ns.CH.db.profile.priceSource = 'CRAFTPROFIT'")
+check("CraftProfit chosen", P.ActiveSource() == "CRAFTPROFIT" and P.GetItemPrice(1)[0] == 4321)
+lua.execute("CraftProfit = nil")
+check("CraftProfit chosen but not installed: no prices", P.ActiveSource() is None)
+lua.execute("ns.CH.db.profile.priceSource = 'AUTO'")
+
 
 # Coin pouch cashback
 lua.execute("""Auctionator = AuctionatorStub; TSM_API = nil

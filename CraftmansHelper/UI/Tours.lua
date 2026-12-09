@@ -80,7 +80,7 @@ local MAIN = {
         { title = "Buy Writs",
           text = "Writs for sale on the Auction House, with what they cost (item included) and the reputation " ..
               "per gold. The line at the top picks the cheapest writs to your next standing, or to a reputation goal you type.\n\n" ..
-              "Prices come from Auctionator, TradeSkillMaster, auxForever, SnapPrice, Naowh Forever, Mastercraft or the addon's own Auction House tab.",
+              "Prices come from Auctionator, TradeSkillMaster, auxForever, SnapPrice, Naowh Forever, Mastercraft, CraftProfit or the addon's own Auction House tab.",
           show = ShowTab("buy"), target = Content },
         { title = "Waylaid Crates",
           text = "Fill a crate and hand it in for Merchant's Favor, which buys profession recipes. This tab shows " ..

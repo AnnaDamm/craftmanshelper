@@ -1,5 +1,5 @@
 -- Auction House price estimates for writ items, from Auctionator, TradeSkillMaster, auxForever, SnapPrice,
--- Naowh Forever or Mastercraft (all optional; "AUTO" uses whichever is installed, in that order).
+-- Naowh Forever, Mastercraft or CraftProfit (all optional; "AUTO" uses whichever is installed, in that order).
 local ADDON_NAME, ns = ...
 
 local Prices = {}
@@ -124,10 +124,10 @@ Prices.STALE_DAYS = 3
 -- TSM custom price used when no other is set: latest scan's lowest buyout, else market value.
 Prices.DEFAULT_TSM_PRICE = "first(DBMinBuyout, DBMarket)"
 
-Prices.SOURCES = { "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "MASTERCRAFT", "SCAN" } -- order tried by "AUTO"
+Prices.SOURCES = { "AUCTIONATOR", "TSM", "AUX", "SNAPPRICE", "NAOWH", "MASTERCRAFT", "CRAFTPROFIT", "SCAN" } -- order tried by "AUTO"
 Prices.SOURCE_NAMES = { AUCTIONATOR = "Auctionator", TSM = "TradeSkillMaster", AUX = "auxForever",
                         SNAPPRICE = "SnapPrice", NAOWH = "Naowh Forever", MASTERCRAFT = "Mastercraft",
-                        SCAN = "Craftman's Helper searches" }
+                        CRAFTPROFIT = "CraftProfit", SCAN = "Craftman's Helper searches" }
 
 local function Profile()
     local db = ns.CH and ns.CH.db
@@ -313,6 +313,59 @@ SOURCES.MASTERCRAFT = {
     end,
 }
 
+-- CraftProfit (by Vystery) prices reagents and recipes for its profession window, from its own AH scan,
+-- Auctionator or TSM. Its global _G.CraftProfit has CraftProfit:GetReagentCost(itemID) -> copper to buy
+-- one (AH, or a vendor for unlimited vendor items), CraftProfit:GetPriceAge(itemID) -> seconds, and
+-- CraftProfit.Calc: GetCraftRecipe(itemID) -> a recipe this character knows that makes the item, and
+-- Get(recipeID) -> { cost, costComplete, quantity (expected items per craft), reagents = { { itemID } } }.
+-- An item this character can craft is priced at what crafting it costs when that is cheaper than buying
+-- it, so writs you can fill yourself show what they really cost you. Read defensively: none of this is
+-- documented as an API for other addons.
+local function CraftProfitAPI()
+    local cp = _G.CraftProfit
+    if type(cp) == "table" and type(cp.GetReagentCost) == "function" then return cp end
+end
+
+local function CraftProfitAge(cp, itemID)
+    if type(cp.GetPriceAge) ~= "function" then return nil end
+    local ok, seconds = pcall(cp.GetPriceAge, cp, itemID)
+    if ok and type(seconds) == "number" and seconds >= 0 then return seconds / 86400 end
+end
+
+-- Copper for one crafted item and the age of its oldest reagent price, or nil when this character
+-- has no recipe for it or a reagent has no price.
+local function CraftProfitCraftCost(cp, itemID)
+    local calc = cp.Calc
+    if type(calc) ~= "table" or type(calc.GetCraftRecipe) ~= "function" or type(calc.Get) ~= "function" then
+        return nil
+    end
+    local ok, recipeID = pcall(calc.GetCraftRecipe, calc, itemID)
+    if not ok or not recipeID then return nil end
+    local okEco, eco = pcall(calc.Get, calc, recipeID)
+    if not okEco or type(eco) ~= "table" or not eco.costComplete then return nil end
+    local cost, made = tonumber(eco.cost), tonumber(eco.quantity)
+    if not (cost and made and cost > 0 and made > 0) then return nil end
+    local age
+    for _, reagent in ipairs(type(eco.reagents) == "table" and eco.reagents or {}) do
+        local a = type(reagent) == "table" and reagent.itemID and CraftProfitAge(cp, reagent.itemID)
+        if a and (not age or a > age) then age = a end
+    end
+    return cost / made, age
+end
+
+SOURCES.CRAFTPROFIT = {
+    available = function() return CraftProfitAPI() ~= nil end,
+    get = function(itemID)
+        local cp = CraftProfitAPI()
+        local ok, buy = pcall(cp.GetReagentCost, cp, itemID)
+        if not ok or type(buy) ~= "number" or buy <= 0 then buy = nil end
+        local craft, craftAge = CraftProfitCraftCost(cp, itemID)
+        if craft and (not buy or craft < buy) then return craft, craftAge end
+        if not buy then return nil end
+        return buy, CraftProfitAge(cp, itemID)
+    end,
+}
+
 -- The source in use: the one chosen in Settings if it's installed, or with "AUTO"
 -- the first installed one. nil when there's none.
 function Prices.ActiveSource()
@@ -355,6 +408,8 @@ end
 -- Naowh Forever: its last scan for this realm and faction, or when its release's prices were taken.
 -- Mastercraft: its last scan for this realm and faction (it scans per item, so each price also
 -- carries its own time, which is what GetItemPrice reports as the age).
+-- CraftProfit: its own scan's time when it prices from its own scan, Auctionator's when it uses
+-- Auctionator; nothing for TSM.
 local SCAN_FIELDS = { "TimeOfLastBrowseScan", "TimeOfLastReplicateScan", "TimeOfLastGetAllScan" }
 function Prices.LastFullScan()
     local source = Prices.ActiveSource()
@@ -371,6 +426,21 @@ function Prices.LastFullScan()
     if source == "MASTERCRAFT" then
         local book = MastercraftBook()
         return book and type(book.lastScan) == "number" and book.lastScan > 0 and book.lastScan or nil
+    end
+    if source == "CRAFTPROFIT" then
+        local cp = CraftProfitAPI()
+        local sources = cp and cp.Sources
+        local ok, def = false, nil
+        if type(sources) == "table" and type(sources.Resolve) == "function" then ok, def = pcall(sources.Resolve, sources) end
+        local key = ok and type(def) == "table" and def.key
+        if key == "craftprofit" then
+            local scanner = cp.Scanner
+            if type(scanner) ~= "table" or type(scanner.GetLastScan) ~= "function" then return nil end
+            local okScan, t = pcall(scanner.GetLastScan, scanner)
+            return okScan and type(t) == "number" and t > 0 and t or nil
+        end
+        if key ~= "auctionator" then return nil end
+        source = "AUCTIONATOR"
     end
     if source ~= "AUCTIONATOR" then return nil end
     local state = (_G.Auctionator and _G.Auctionator.SavedState) or _G.AUCTIONATOR_SAVEDVARS

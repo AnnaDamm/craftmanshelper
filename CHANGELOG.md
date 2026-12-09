@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **CraftProfit prices:** CraftProfit can now be the price source (Settings → Price source, or Automatic when no
+  other price addon is installed). A writ item you can craft yourself is priced at what crafting it costs when that's
+  cheaper than buying it, from CraftProfit's reagent prices, so writ tooltips, rep per gold, Buy Writs and the plans
+  show what a writ really costs a crafter. Everything else gets CraftProfit's Auction House price (its own scan,
+  Auctionator or TSM). Each price is aged by its oldest reagent price, and Buy Writs shows when CraftProfit (or
+  Auctionator, when CraftProfit uses it) last scanned. CraftProfit is not required.
+
 ## 2.8.0
 
 - **Writs are one-time quests now:** since the hotfixes of December 8 each writ can be turned in once instead of

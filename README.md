@@ -42,7 +42,7 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
   other characters haven't ("Not done by"), and whether you're the level for it (Expert 20, Artisan 35).
   Writs you're too low a level for stay off your route and out of the reputation plans.
 - Writ tooltips show an estimated Auction House price and the reputation per gold spent, using prices from
-  Auctionator, TradeSkillMaster (any TSM custom price string), auxForever (its Value), SnapPrice (lowest buyout from its last full scan), Naowh Forever (lowest buyout from its Auction Prices scan) or Mastercraft (lowest buyout from its own scans). Optionally includes the writ's own price.
+  Auctionator, TradeSkillMaster (any TSM custom price string), auxForever (its Value), SnapPrice (lowest buyout from its last full scan), Naowh Forever (lowest buyout from its Auction Prices scan), Mastercraft (lowest buyout from its own scans) or CraftProfit (what crafting the item costs when you know the recipe and that's cheaper than buying it, else its Auction House price). Optionally includes the writ's own price.
 - **Coin pouch cashback (optional):** with Settings → "Include the coin pouch in rep per gold" (off by default),
   the Coin Pouch each turn-in gives is counted as money back in rep per gold and the cheapest way to your next
   standing ("profit" when it pays more than the writ costs). Starts from Wowhead's
@@ -51,7 +51,7 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
 - **Buy Writs** tab: a table of the writs on the Auction House (name, level, price of writ + required items,
   rep per gold, where you already have it), 20 per page. Click a column title to sort by it. Filter by turn-in
   continent, zone and NPC, and hide writs you carry or have done, by you or one of your other characters.
-  Shows when Auctionator, SnapPrice, Naowh Forever or Mastercraft last scanned.
+  Shows when Auctionator, SnapPrice, Naowh Forever, Mastercraft or CraftProfit last scanned.
   - Picks the cheapest writs to buy to reach your next standing, counting the writs you already have.
   - **Reputation goal:** type an amount of reputation instead, and it picks the cheapest writs for that, with the
     price before and after the coin pouches they give. More than the writs for sale give? It plans the most you can get.
@@ -126,7 +126,7 @@ The interface version in the TOC is `16001` (WoW: Forever 1.60.1). Check it in-g
 | `CraftmansHelper/Tracker.lua` | Writ state (done / in log / in bags / ready), level limits, turn-in learning |
 | `CraftmansHelper/Alts.lua` | Writs and writ items on each character's bags and bank (account-wide) |
 | `CraftmansHelper/Questie.lua` | Optional runtime turn-in lookup in QuestieDB (`_G.LibQuestieDB`) |
-| `CraftmansHelper/Prices.lua` | Optional Auction House price estimates via Auctionator's, TSM's, auxForever's or Naowh Forever's API, or SnapPrice's or Mastercraft's saved scan; reputation per tier; coin pouch averages |
+| `CraftmansHelper/Prices.lua` | Optional Auction House price estimates via Auctionator's, TSM's, auxForever's or Naowh Forever's API, or SnapPrice's or Mastercraft's saved scan, or CraftProfit's prices and crafting costs; reputation per tier; coin pouch averages |
 | `CraftmansHelper/AHScan.lua` | Searches the Auction House one item at a time and keeps the results (a price source) |
 | `CraftmansHelper/UI/AuctionTab.lua` | The "Craftman's" tab in the Auction House (tab button from LibAHTab, MIT), and its buttons in TradeSkillMaster's and auxForever's windows |
 | `CraftmansHelper/Tutorial.lua` | Guided tours: dims the screen around the part being explained, step card with Back / Next / Close |
