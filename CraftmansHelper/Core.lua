@@ -31,7 +31,7 @@ end
 local defaults = {
     profile = {
         showUnstarted = true,      -- include writs sitting in bags (not yet accepted) in "My Writs"
-        hideCompleted = false,     -- "All Writs": hide writs already done today
+        hideCompleted = false,     -- "All Writs": hide writs already done
         professionFilter = "ALL",
         tierFilter = "ALL",
         mineSort = "zone",         -- "My Writs" table: sort column (mineSortDesc: reversed; nil = usual order)
@@ -52,7 +52,7 @@ local defaults = {
         buySort = "price",         -- "Buy Writs" tab: sort column: "name", "level", "price", "rep" or "have"
         buySortDesc = nil,         -- "Buy Writs" tab: reversed order; nil = the column's usual order
         extrasSort = "where",      -- Route tab "Worth buying" table: sort column (extrasSortDesc likewise)
-        buyHideDone = true,        -- "Buy Writs" tab: hide writs already done today
+        buyHideDone = true,        -- "Buy Writs" tab: hide writs already done
         buyHideOwned = true,       -- "Buy Writs" tab: hide writs in your quest log or bags (bank and alts are tagged)
         buyZone = "ALL",           -- "Buy Writs" tab: turn-in place filter: "ALL", a zone name or ns.ContinentFilter
         buyNpc = "ALL",            -- "Buy Writs" tab: turn-in NPC filter ("name;zone")
@@ -75,8 +75,9 @@ local defaults = {
         routeExtras = true,        -- after planning, list writs for sale that are delivered along the route
     },
     char = {
-        -- [questID] = server time of the daily reset after which the completion expires.
-        completed = {},
+        -- Writs turned in: [questID] = server time the addon first saw it done. Writs are one-time
+        -- quests since 2026-12-08 (they were daily, saved in `completed` until the reset).
+        writsDone = {},
         -- Flight masters whose flight path this character knows: [npcID] = true (FlightPaths.lua).
         flightPaths = {},
         -- The continent routes stick to (its map ID); nil = all of them.
@@ -108,8 +109,22 @@ local defaults = {
 
 function CH:OnInitialize()
     self.db = LibStub("AceDB-3.0"):New("CraftmansHelperDB", defaults, true)
+    self:MigrateOneTimeWrits()
     self:RegisterChatCommand("writs", "SlashCommand")
     self:RegisterChatCommand("craftmanshelper", "SlashCommand")
+end
+
+-- Writs became one-time quests, with more reputation and gold, in the hotfixes of 2026-12-08.
+-- Daily completions (`completed`, until the reset) mean nothing now: the server's completed flag
+-- says which writs are done. Coin pouches pay more, so the ones opened before are kept apart.
+function CH:MigrateOneTimeWrits()
+    self.db.char.completed = nil
+    local g = self.db.global
+    if (g.oneTimeWrits or 0) < 1 then
+        if next(g.pouches) then g.pouchesDaily = g.pouches end
+        g.pouches = {}
+        g.oneTimeWrits = 1
+    end
 end
 
 function CH:Print(...)
@@ -198,9 +213,8 @@ end
 
 function CH:PrintStatus()
     local counts = self.Tracker:GetCounts()
-    self:Print(string.format("%d ready, %d in progress, %d not started (in bags), %d done today, %d available today.",
-        counts.ready, counts.active, counts.inbags, counts.done, counts.notDone))
-    self:Print("Daily reset in " .. ns.FormatDuration(self.Tracker:SecondsUntilReset()) .. ".")
+    self:Print(string.format("%d ready, %d in progress, %d not started (in bags), %d of %d done.",
+        counts.ready, counts.active, counts.inbags, counts.done, counts.total))
 end
 
 function CH:PrintLearned()

@@ -48,6 +48,8 @@ g = lua.globals()
 lua.execute("function _load(src, name) local f = assert(loadstring(src, name)); f('CraftmansHelper', ns) end")
 g._load((ADDON / "Prices.lua").read_text(encoding="utf-8"), "Prices.lua")
 g._load((ADDON / "Pouches.lua").read_text(encoding="utf-8"), "Pouches.lua")
+# The checks below were worked out with the values from before writs became one-time quests.
+lua.execute("ns.TIER_REP = { JOURNEYMAN = 75, EXPERT = 125, ARTISAN = 200 }; ns.POUCH_AVERAGE = { JOURNEYMAN = 3490, EXPERT = 7507, ARTISAN = 15179 }")
 lua.execute("P = ns.CH.Pouches; P:OnEnable()")
 
 failures = 0

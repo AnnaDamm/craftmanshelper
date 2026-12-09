@@ -52,6 +52,8 @@ lua.execute(STUBS)
 g = lua.globals()
 lua.execute("function _load(src, name) local f = assert(loadstring(src, name)); f('CraftmansHelper', ns) end")
 g._load((ADDON / "Prices.lua").read_text(encoding="utf-8"), "Prices.lua")
+# The checks below were worked out with the values from before writs became one-time quests.
+lua.execute("ns.TIER_REP = { JOURNEYMAN = 75, EXPERT = 125, ARTISAN = 200 }; ns.POUCH_AVERAGE = { JOURNEYMAN = 3490, EXPERT = 7507, ARTISAN = 15179 }")
 lua.execute("ns.CH.db = { char = { diplomat = 0 } }")
 g._load((ADDON / "Reputation.lua").read_text(encoding="utf-8"), "Reputation.lua")
 R = g.ns.Rep
@@ -183,6 +185,21 @@ lua.execute("ns.Prices.GetWritBuyEstimate = function() return nil end")
 plan = R.GoalPlan(5000)
 check("goal plan: nothing for sale", plan.writs is None and not plan.short and plan.forSale == 0,
       (plan.writs, plan.short, plan.forSale))
+
+# Level limits: writs you're too low a level to start don't count and aren't bought.
+lua.execute("states[3].levelNeeded = 35")
+h = R.Held()
+check("held: a writ you're too low a level for doesn't count", h.count == 2 and h.rep == 75 + 125, (h.count, h.rep))
+lua.execute("states[2].levelNeeded = 20")
+check("held: a writ already in your log counts whatever the level", R.Held().count == 2)
+lua.execute("""states[2].levelNeeded = nil; states[3].levelNeeded = nil
+ns.Prices.GetWritBuyEstimate = function(id) return { writID = id, cost = 700, rep = ns.WritRep(id) } end""")
+check("goal plan: buys a writ you can start", [e.writID for e in R.GoalPlan(560).writs.values()] == [6])
+lua.execute("states[6].levelNeeded = 35")
+plan = R.GoalPlan(560)
+check("goal plan: never buys a writ you're too low a level for", plan.writs is None and plan.forSale == 0,
+      (plan.writs, plan.forSale))
+lua.execute("states[6].levelNeeded = nil")
 
 print(f"\n{'FAILED' if failures else 'All passed'} ({failures} failure(s))")
 sys.exit(1 if failures else 0)

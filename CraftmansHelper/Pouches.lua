@@ -124,7 +124,7 @@ function Pouches:PrintStats()
             line = line .. string.format(" (%d opened, %s to %s)", st.opened, ns.FormatMoney(st.min),
                 ns.FormatMoney(st.max))
         else
-            line = line .. " (Wowhead's average; none opened yet)"
+            line = line .. " (estimated from Wowhead's average before the 2026-12-08 hotfixes; none opened since)"
         end
         CH:Print(line)
     end

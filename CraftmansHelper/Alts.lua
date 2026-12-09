@@ -6,7 +6,8 @@
 --     writs = { [writID] = { b = bags, k = bank } },
 --     items = { [itemID] = { b = bags, k = bank } },   -- items that writs ask for
 --     log = { [writID] = true when ready to deliver, false when not },  -- writs in the quest log
---     done = { [writID] = server time it expires (the daily reset) },   -- done today
+--     finished = { [writID] = true },   -- writs it has turned in (one-time quests)
+--     level = character level,
 --     standing = { standing, value, max, nextName } or nil,  -- with the writ faction
 --     diplomat = Legacy perk rank }
 -- Only non-zero counts are stored. Alts count when they share your realm and
@@ -96,16 +97,15 @@ function Alts:Snapshot()
             end
         end
     end
-    -- Quest log, done today, standing and Diplomat: for My Writs' other-character sections.
+    -- Quest log, writs done, level, standing and Diplomat: for My Writs' other-character sections,
+    -- tooltips and Buy Writs.
     local STATUS = ns.STATUS
-    entry.log, entry.done = {}, {}
+    entry.log, entry.finished = {}, {}
     for writID, st in pairs(CH.Tracker:GetAllStates()) do
         if st.inLog then entry.log[writID] = st.status == STATUS.READY end
+        if st.status == STATUS.DONE then entry.finished[writID] = true end
     end
-    for questID, expires in pairs(CH.db.char.completed or {}) do
-        local writID = ns.WritByQuest[questID]
-        if writID then entry.done[writID] = expires end
-    end
+    entry.level = UnitLevel and UnitLevel("player") or (old and old.level)
     local st = ns.Rep and ns.Rep.Standing()
     entry.standing = st and { standing = st.standing, value = st.value, max = st.max, nextName = st.nextName }
         or (old and old.standing)
@@ -151,22 +151,20 @@ function Alts:Others()
     return list
 end
 
--- The writs another character holds and can still turn in today, from its snapshot, as
+-- The writs another character holds and can still turn in, from its snapshot, as
 -- writ states like Tracker's (status, have, need, turnIn, zone...), plus bankOnly for
 -- writs only in its bank. unstarted: include writs in its bags and bank, not just its log.
 function Alts.WritStates(c, unstarted)
     local STATUS = ns.STATUS
-    local now = GetServerTime and GetServerTime() or 0
     local list = {}
     local ids = {}
     for writID in pairs(c.log or {}) do ids[writID] = true end
     if unstarted then for writID in pairs(c.writs or {}) do ids[writID] = true end end
     for writID in pairs(ids) do
         local w = ns.Writs[writID]
-        local expires = c.done and c.done[writID]
-        local doneToday = expires and expires > now
+        local done = c.finished and c.finished[writID]
         local inLog = c.log and c.log[writID] ~= nil
-        if w and (inLog or not doneToday) then
+        if w and (inLog or not done) then
             local held = c.writs and c.writs[writID] or {}
             local item = c.items and c.items[w.item] or {}
             local s = { id = writID, writ = w, inLog = inLog, need = w.count,
@@ -191,13 +189,12 @@ function Alts.WritStates(c, unstarted)
 end
 
 -- Shopping for another character (the Shopping tab and the Auction House's "Items for my writs"):
--- Whether a writ was turned in since the daily reset by a character: a key from Others() (as of
+-- Whether a character has turned in a writ (writs are one-time quests): a key from Others() (as of
 -- its last login), "ANY" for you or any of them, or nil for you.
-function Alts:DoneToday(key, writID)
+function Alts:Done(key, writID)
     local function Mine() return CH.Tracker:GetState(writID).status == ns.STATUS.DONE end
     local function Theirs(c)
-        local expires = c and c.done and c.done[writID]
-        return expires ~= nil and expires > (GetServerTime and GetServerTime() or 0)
+        return (c and c.finished and c.finished[writID]) == true
     end
     if not key or key == Alts.Me() then return Mine() end
     if key == "ANY" then
@@ -210,7 +207,31 @@ function Alts:DoneToday(key, writID)
     return Theirs(Characters()[key])
 end
 
--- Whose writs count as done today in Buy Writs (CH.db.char.buyDoneBy): the key, the choices as
+-- Your other characters on this realm and faction that haven't turned in a writ yet (as of their
+-- last login), as { { name, surname, class, level, levelNeeded } } by name. Characters not seen
+-- since writs became one-time quests (no `finished` list) are left out: their state is unknown.
+function Alts:NotDoneBy(writID)
+    local need = ns.WritLevel and ns.WritLevel(writID)
+    local list = {}
+    for _, o in ipairs(self:Others()) do
+        local c = o.entry
+        if c.finished and not c.finished[writID] then
+            table.insert(list, { name = c.name, surname = c.surname, class = c.class, level = c.level,
+                                 levelNeeded = need and c.level and c.level < need and need or nil })
+        end
+    end
+    return list
+end
+
+-- A character's level: a key from Others() (as of its last login) or nil for you; nil when unknown
+-- (or for "ANY").
+function Alts:LevelOf(key)
+    if not key or key == Alts.Me() then return UnitLevel and UnitLevel("player") end
+    local c = Characters()[key]
+    return c and c.level
+end
+
+-- Whose writs count as done in Buy Writs (CH.db.char.buyDoneBy): the key, the choices as
 -- list = { [key] = label } and order = { keys } (you, your other characters, any of you), and
 -- whether there's anyone but you. Falls back to you when the chosen one was forgotten.
 function Alts:DoneByChoices()
@@ -336,11 +357,12 @@ local function Signature(entry)
     for id, ready in pairs(entry.log or {}) do table.insert(log, id .. (ready and "r" or "")) end
     table.sort(log)
     local done = {}
-    for id in pairs(entry.done or {}) do table.insert(done, id) end
+    for id in pairs(entry.finished or {}) do table.insert(done, id) end
     table.sort(done)
     local st = entry.standing
     table.insert(parts, "log" .. table.concat(log, "/") .. "done" .. table.concat(done, "/") ..
-        "st" .. (st and (tostring(st.standing) .. st.value .. "/" .. st.max) or "") .. "d" .. tostring(entry.diplomat))
+        "st" .. (st and (tostring(st.standing) .. st.value .. "/" .. st.max) or "") .. "d" .. tostring(entry.diplomat) ..
+        "l" .. tostring(entry.level))
     return table.concat(parts, ",")
 end
 
@@ -368,4 +390,5 @@ function Alts:OnEnable()
     -- announces when something changed, so answering our own announcement stops there.
     self:RegisterMessage(ns.MSG_UPDATED, "Update")
     self:RegisterBucketEvent("UPDATE_FACTION", 2, "Update")
+    self:RegisterEvent("PLAYER_LEVEL_UP", "Update")
 end

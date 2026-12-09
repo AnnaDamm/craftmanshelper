@@ -41,11 +41,12 @@ local function StatusText(s)
     elseif s.status == STATUS.ACTIVE then
         return C(COLOR.active, string.format("%d/%d", math.min(s.have, s.need), s.need))
     elseif s.status == STATUS.INBAGS then
+        if s.levelNeeded then return C(COLOR.inbags, "Needs level " .. s.levelNeeded) end
         return C(COLOR.inbags, s.bankOnly and "In the bank" or "Not started (use the writ)")
     elseif s.status == STATUS.DONE then
-        return C(COLOR.done, "Done today")
+        return C(COLOR.done, "Done")
     end
-    return C(COLOR.available, "Available")
+    return C(COLOR.available, "Not done yet")
 end
 
 -- Inserts an item link the way a shift-click on a bag item does: into chat, the Auction
@@ -455,9 +456,12 @@ end
 local function ShortStatus(s)
     if s.status == STATUS.READY then return C(COLOR.ready, "Ready to deliver") end
     if s.status == STATUS.ACTIVE then return C(COLOR.active, "Need the item") end
-    if s.status == STATUS.INBAGS then return C(COLOR.inbags, s.bankOnly and "In bank" or "Not started") end
-    if s.status == STATUS.DONE then return C(COLOR.done, "Done today") end
-    return C(COLOR.available, "Available")
+    if s.status == STATUS.INBAGS then
+        if s.levelNeeded then return C(COLOR.inbags, "Level " .. s.levelNeeded) end
+        return C(COLOR.inbags, s.bankOnly and "In bank" or "Not started")
+    end
+    if s.status == STATUS.DONE then return C(COLOR.done, "Done") end
+    return C(COLOR.available, "Not done yet")
 end
 
 -- Zone sort value: continents in their usual order (Kalimdor first), then zone A-Z.
@@ -635,7 +639,7 @@ function UI:BuildMine(container)
     if #list == 0 then
         AddLabel(scroll, "You have no Craftsman's Writs right now.\n\n" ..
             "Writs drop from creatures around the world (matching the zone's level) and can be " ..
-            "bought on the Auction House. Each one can be completed once per day.", GameFontHighlight)
+            "bought on the Auction House. Each one can be completed once.", GameFontHighlight)
     else
         -- Reputation for turning them all in.
         local held = ns.Rep.Held()
@@ -761,9 +765,10 @@ function UI:BuildAll(container)
     tier:SetCallback("OnValueChanged", function(_, _, v) db.tierFilter = v; Refilter() end)
     container:AddChild(tier)
 
+    local counts = CH.Tracker:GetCounts()
     local hide = AceGUI:Create("CheckBox")
-    hide:SetLabel("Hide done today")
-    hide:SetWidth(160)
+    hide:SetLabel(string.format("Hide done (%d / %d)", counts.done, counts.total))
+    hide:SetWidth(180)
     hide:SetValue(db.hideCompleted)
     hide:SetCallback("OnValueChanged", function(_, _, v) db.hideCompleted = v; Refilter() end)
     container:AddChild(hide)
@@ -1239,12 +1244,17 @@ local BUY_COLUMNS = {
 }
 
 -- The text of each cell in a writ's row.
-local function BuyCells(e, done)
+-- done: turned in by whoever "Hide done by" names; level: that character's level (nil: unknown).
+local function BuyCells(e, done, level)
     local w = ns.Writs[e.writID]
     -- The writ is named after the item it asks for; show the count when it's more than one.
     local name = ItemName(w.item, w.name)
     if w.count > 1 then name = name .. " " .. C(COLOR.ready, "x" .. w.count) end
-    if done then name = name .. "  " .. C(COLOR.done, "done today") end
+    if done then
+        name = name .. "  " .. C(COLOR.done, "done")
+    elseif level and not ns.CanStartWrit(e.writID, level) then
+        name = name .. "  " .. C(COLOR.inbags, "level " .. ns.WritLevel(e.writID))
+    end
     local price, repPerGold
     if e.cost then
         price = ns.FormatMoneyIcons(e.cost)
@@ -1284,14 +1294,14 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
             text = C(COLOR.ready, string.format("The writs you have already give %s of your %s reputation goal.",
                 N(plan.have), N(plan.goal)))
         elseif plan.short then
-            text = string.format("%s needs %s more%s, more than every writ for sale gives today. " ..
+            text = string.format("%s needs %s more%s, more than every writ for sale you can still do gives. " ..
                 "Most you can get: %s reputation from %s for %s.", goal, C(COLOR.ready, N(plan.need)), after,
                 C(COLOR.ready, N(plan.rep)), writs, price) .. clickHint
         elseif plan.writs then
             text = string.format("%s needs %s more%s. Cheapest way: %s for %s.", goal, C(COLOR.ready, N(plan.need)),
                 after, writs, price) .. clickHint
         else
-            text = string.format("%s needs %s more%s: there are no writs for sale to buy today.", goal,
+            text = string.format("%s needs %s more%s: there are no writs for sale you can still do.", goal,
                 C(COLOR.ready, N(plan.need)), after)
         end
     elseif plan.need <= 0 then
@@ -1301,7 +1311,7 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
         text = string.format("%s is %s reputation away%s. Cheapest way there: %s for %s.", plan.nextName,
             C(COLOR.ready, N(plan.need)), after, writs, price) .. clickHint
     else
-        text = string.format("%s is %s reputation away%s: more than all %d writs for sale give today.",
+        text = string.format("%s is %s reputation away%s: more than all %d writs for sale you can still do give.",
             plan.nextName, C(COLOR.ready, N(plan.need)), after, plan.forSale)
     end
     local l = AceGUI:Create("InteractiveLabel")
@@ -1313,7 +1323,7 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
         l:SetCallback("OnClick", onToggle)
         l:SetCallback("OnEnter", function(widget)
             GameTooltip:SetOwner(widget.frame, "ANCHOR_TOPLEFT")
-            GameTooltip:SetText(plan.goal and (plan.short and "Most reputation you can buy today" or
+            GameTooltip:SetText(plan.goal and (plan.short and "Most reputation you can buy" or
                 ("Cheapest way to " .. N(plan.goal) .. " reputation")) or ("Cheapest way to " .. plan.nextName),
                 1, 1, 1)
             for _, e in ipairs(plan.writs) do
@@ -1329,8 +1339,9 @@ local function AddPlanLine(parent, plan, planSet, onToggle)
             end
             GameTooltip:AddDoubleLine("Reputation", N(plan.rep), 1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Writs you have or have done today aren't counted again: each one can be " ..
-                "turned in once a day. Prices are the writ plus the items it asks for" ..
+            GameTooltip:AddLine("Writs you have or have done aren't counted again: each one can be turned " ..
+                "in once. Writs you're too low a level to start are left out. Prices are the writ plus the " ..
+                "items it asks for" ..
                 (ns.Prices.CashbackOn() and ", and the cheapest way counts the coin pouch you get back. " or ". ") ..
                 (plan.goal and "Coin pouches are the average gold they've given. " or "") ..
                 RepBonusNote(),
@@ -1425,11 +1436,12 @@ function UI:BuildBuy(container)
         container:AddChild(row)
         return row
     end
-    -- With other characters, "Hide done today" gets a choice of whose writs count, and "Hide writs I
+    -- With other characters, "Hide done" gets a choice of whose writs count, and "Hide writs I
     -- have" moves to a row of its own.
     local Alts = CH.Alts
     local doneBy, doneList, doneOrder, haveOthers = Alts:DoneByChoices()
-    local function DoneToday(writID) return Alts:DoneToday(doneBy, writID) end
+    local function Done(writID) return Alts:Done(doneBy, writID) end
+    local doneByLevel = doneBy ~= "ANY" and Alts:LevelOf(doneBy) or nil
     local rowPlace, rowHide = Row(), Row()
     local rowOwned = haveOthers and Row() or rowHide
     local rowPage = Row()
@@ -1455,9 +1467,9 @@ function UI:BuildBuy(container)
         row:AddChild(cb)
     end
     if haveOthers then
-        HideBox(rowHide, "Hide done today by", "buyHideDone", "Hide writs turned in since the daily reset by the " ..
-            "character chosen next to it, for example your main's while you shop on a bank alt. Other characters' " ..
-            "turn-ins are as of their last login. Unticked, those writs are marked \"done today\".")
+        HideBox(rowHide, "Hide done by", "buyHideDone", "Hide writs already turned in by the character chosen " ..
+            "next to it, for example your main's while you shop on a bank alt. Each writ can be turned in once. " ..
+            "Other characters' turn-ins are as of their last login. Unticked, those writs are marked \"done\".")
         local d = AceGUI:Create("Dropdown")
         d:SetRelativeWidth(HALF)
         d:SetList(doneList, doneOrder)
@@ -1468,7 +1480,7 @@ function UI:BuildBuy(container)
         end)
         rowHide:AddChild(d)
     else
-        HideBox(rowHide, "Hide done today", "buyHideDone", "Hide writs you've already turned in since the daily reset.")
+        HideBox(rowHide, "Hide done", "buyHideDone", "Hide writs you've already turned in: each one can be turned in once.")
     end
     HideBox(rowOwned, "Hide writs I have", "buyHideOwned", "Hide writs that are in your quest log or bags. Writs in your bank or on your other characters stay in the list, marked with where they are.")
 
@@ -1501,7 +1513,7 @@ function UI:BuildBuy(container)
         if not MatchesKeys(k, db.buyZone, db.buyNpc) then return false end
         local s = CH.Tracker:GetState(writID)
         if db.buyHideOwned and (s.inLog or (s.writsInBags or 0) > 0) then return false end
-        return not (db.buyHideDone and DoneToday(writID))
+        return not (db.buyHideDone and Done(writID))
     end, sortDesc, SortValue)
 
     local pages = math.max(1, math.ceil(#list / BUY_PAGE_SIZE))
@@ -1550,9 +1562,9 @@ function UI:BuildBuy(container)
     local first = (page - 1) * BUY_PAGE_SIZE + 1
     for i = first, math.min(first + BUY_PAGE_SIZE - 1, #list) do
         local e = list[i]
-        local done = not db.buyHideDone and DoneToday(e.writID)
+        local done = not db.buyHideDone and Done(e.writID)
         table.insert(rows, {
-            cells = BuyCells(e, done),
+            cells = BuyCells(e, done, doneByLevel),
             onEnter = function(frame) ShowBuyTooltip({ frame = frame }, e) end,
             onClick = function()
                 CH.AuctionTab:RowClick(WritClickRow(e.writID))
@@ -1874,7 +1886,8 @@ function UI:BuildSettings(container)
     AddHeading(scroll, "Tooltips")
     local writPrice
     AddCheckBox(scroll, "Show writ info in item tooltips",
-        "Today's status, the item needed and where to deliver it on writs, and which writs want it on crafted items.",
+        "Whether you've done it, which of your characters haven't, the item needed and where to deliver it on writs, " ..
+        "and which writs want it on crafted items.",
         db.tooltips, function(v)
             db.tooltips = v
             if writPrice then writPrice:SetDisabled(not v) end
@@ -2088,8 +2101,8 @@ end
 function UI:UpdateStatusText()
     if not self.frame then return end
     local c = CH.Tracker:GetCounts()
-    self.frame:SetStatusText(string.format("%d ready  -  %d in progress  -  %d done today  -  daily reset in %s",
-        c.ready, c.active, c.done, ns.FormatDuration(CH.Tracker:SecondsUntilReset())))
+    self.frame:SetStatusText(string.format("%d ready  -  %d in progress  -  %d of %d writs done",
+        c.ready, c.active, c.done, c.total))
 end
 
 -- Puts the tab's scroll position back after a rebuild (see CreateScroll).

@@ -1,14 +1,15 @@
 # Craftman's Helper
 
-A World of Warcraft: Forever addon for Craftsman's Writs: the daily crafting orders that give reputation with
-**Azeroth Commerce Authority** (Alliance) / **Durotar Supply and Logistics** (Horde).
+A World of Warcraft: Forever addon for Craftsman's Writs: the crafting orders that give reputation with
+**Azeroth Commerce Authority** (Alliance) / **Durotar Supply and Logistics** (Horde). Since the hotfixes of
+December 8, 2026 each writ can be turned in once (they were daily), for 175 / 225 / 300 reputation.
 
 **▶ [Watch the showcase video](https://youtu.be/eb8AAkmVXmM)** (November 2026, v1.10.2)
 
 Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-helper) ·
 [Wago](https://addons.wago.io/addons/craftmans-writ-helper)
 
-## Features (v2.7.0)
+## Features (v2.8.0)
 
 - **Route** tab: plans a delivery route over every writ you can hand in right now.
   - Writs delivered to the same NPC become one stop.
@@ -37,20 +38,23 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
     already visits, or at most 5 minutes out of the way, with price and rep per gold.
   - Uses only your faction's boats, zeppelins and tram.
 - Click a writ, or a zone heading, to set waypoints to its turn-ins.
+- **Writ tooltips** say whether you've already done the writ ("Already done" / "Not done yet"), which of your
+  other characters haven't ("Not done by"), and whether you're the level for it (Expert 20, Artisan 35).
+  Writs you're too low a level for stay off your route and out of the reputation plans.
 - Writ tooltips show an estimated Auction House price and the reputation per gold spent, using prices from
   Auctionator, TradeSkillMaster (any TSM custom price string), auxForever (its Value), SnapPrice (lowest buyout from its last full scan), Naowh Forever (lowest buyout from its Auction Prices scan) or Mastercraft (lowest buyout from its own scans). Optionally includes the writ's own price.
 - **Coin pouch cashback (optional):** with Settings → "Include the coin pouch in rep per gold" (off by default),
   the Coin Pouch each turn-in gives is counted as money back in rep per gold and the cheapest way to your next
   standing ("profit" when it pays more than the writ costs). Starts from Wowhead's
-  average per writ level and learns from the pouches you open (`/writs pouches`). The route shows about how much its
+  average per writ level (scaled up for the higher payouts since December 8) and learns from the pouches you open (`/writs pouches`). The route shows about how much its
   pouches will give, and `/writs pouches` and Settings show what your pouches have given you so far.
 - **Buy Writs** tab: a table of the writs on the Auction House (name, level, price of writ + required items,
   rep per gold, where you already have it), 20 per page. Click a column title to sort by it. Filter by turn-in
-  continent, zone and NPC, and hide writs you carry or have done today, by you or one of your other characters.
+  continent, zone and NPC, and hide writs you carry or have done, by you or one of your other characters.
   Shows when Auctionator, SnapPrice, Naowh Forever or Mastercraft last scanned.
-  - Picks the cheapest writs to buy to reach your next standing today, counting the writs you already have.
+  - Picks the cheapest writs to buy to reach your next standing, counting the writs you already have.
   - **Reputation goal:** type an amount of reputation instead, and it picks the cheapest writs for that, with the
-    price before and after the coin pouches they give. More than today's writs give? It plans the most you can get.
+    price before and after the coin pouches they give. More than the writs for sale give? It plans the most you can get.
 - **Craftman's tab in the Auction House:** lists of writs, writ items, Waylaid Crates and crate materials, with the
   same filters as the addon's own tabs (writs and writ items by profession, too), plus **Items for my writs** (what the writs you hold still need) and
   **Materials for my crates** (every fill for the crates in your bags). **Search** looks each item up in turn and shows the
@@ -89,8 +93,8 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/craftmans-writ-help
   - Below it, a folding section for each of your other characters (same realm and faction) with their writs, as of
     when you last played them.
 - **All Writs** tab: all 150 writs in a table, 20 per page, with profession, level, status, rep per gold and turn-in
-  zone. Filter by profession and level, and hide writs done today.
-- Daily reset countdown in the window's status bar.
+  zone. Filter by profession and level, and hide the writs you've done (with how many of the 150 that is).
+- How many writs you've done in the window's status bar and the minimap button's tooltip.
 - Records the turn-in NPC and position every time you deliver a writ (`/writs learned`). This fills in the
   Expert/Artisan locations that aren't documented yet.
 
@@ -119,7 +123,7 @@ The interface version in the TOC is `16001` (WoW: Forever 1.60.1). Check it in-g
 | `CraftmansHelper/Data/FlightLengths.lua` | Flown length of every direct flight route, by taxi node (Glyalith's data) |
 | `CraftmansHelper/Core.lua` | Addon object, saved variables, slash commands |
 | `CraftmansHelper/Zones.lua` | uiMapID → zone/continent resolution (localized via `C_Map`, English fallback) |
-| `CraftmansHelper/Tracker.lua` | Writ state (done today / in log / in bags / ready), daily reset, turn-in learning |
+| `CraftmansHelper/Tracker.lua` | Writ state (done / in log / in bags / ready), level limits, turn-in learning |
 | `CraftmansHelper/Alts.lua` | Writs and writ items on each character's bags and bank (account-wide) |
 | `CraftmansHelper/Questie.lua` | Optional runtime turn-in lookup in QuestieDB (`_G.LibQuestieDB`) |
 | `CraftmansHelper/Prices.lua` | Optional Auction House price estimates via Auctionator's, TSM's, auxForever's or Naowh Forever's API, or SnapPrice's or Mastercraft's saved scan; reputation per tier; coin pouch averages |
@@ -227,6 +231,9 @@ Copyright (C) 2026 Emsworth. Released under the [GNU General Public License v3.0
 - Boat, zeppelin, skycutter and tram connections and measured flight route lengths were collected by
   **Glyalith** for [EllesmereUI](https://github.com/EllesmereGaming/EllesmereUI) Forever Essentials, and are used
   with their kind permission. Thank you!
+- Contributions: the Route tab's worth-buying list by **albertlast**, the Naowh Forever price source by
+  **Llyth**, the Mastercraft price source by **Ceaphyrel**, and the idea for "Hide done by" by **jurinmaxim**.
+  Thank you!
 - The list of writs, and some Expert and Artisan turn-in NPCs, come from [Wowhead's Craftsman's Writs guide](https://www.wowhead.com/forever/guide/professions/craftsmans-writs-overview-recipes-rewards) and its quest and NPC pages.
 - Embeds [Ace3](https://github.com/WoWUIDev/Ace3) (see `CraftmansHelper/Libs/Ace3-LICENSE.txt`),
   [LibDataBroker-1.1](https://github.com/tekkub/libdatabroker-1-1), LibDBIcon-1.0 and

@@ -16,8 +16,7 @@ local function ShowTooltip(tooltip)
     if c.inbags > 0 then
         tooltip:AddDoubleLine("Not started (in bags)", tostring(c.inbags), 1, 0.82, 0, 1, 0.63, 0.13)
     end
-    tooltip:AddDoubleLine("Done today", tostring(c.done), 1, 0.82, 0, 0.5, 0.5, 0.5)
-    tooltip:AddDoubleLine("Daily reset in", ns.FormatDuration(CH.Tracker:SecondsUntilReset()), 1, 0.82, 0, 1, 1, 1)
+    tooltip:AddDoubleLine("Writs done", string.format("%d / %d", c.done, c.total), 1, 0.82, 0, 0.5, 0.5, 0.5)
 
     local stop = CH.Route:GetCurrent()
     if stop then

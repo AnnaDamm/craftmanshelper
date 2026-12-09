@@ -30,10 +30,10 @@ local function Estimate(writID, s)
     return e
 end
 
--- Whether a writ can go on the shopping list: not done today, not one you have already
--- (quest log, bags or bank), its turn-in known and open to your faction.
+-- Whether a writ can go on the shopping list: not done yet, not one you have already
+-- (quest log, bags or bank), one you're the level for, its turn-in known and open to your faction.
 local function Candidate(s, faction)
-    if s.status ~= STATUS.AVAILABLE or (s.writsTotal or 0) > 0 then return false end
+    if s.status ~= STATUS.AVAILABLE or (s.writsTotal or 0) > 0 or s.levelNeeded then return false end
     local t = s.turnIn
     if not (t and t.map and t.x and t.y) then return false end
     return not (t.faction and faction and not t.faction:find(faction, 1, true))

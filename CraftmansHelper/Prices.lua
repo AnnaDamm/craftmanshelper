@@ -5,8 +5,9 @@ local ADDON_NAME, ns = ...
 local Prices = {}
 ns.Prices = Prices
 
--- Base reputation per writ tier (QuestieDB quest reputationReward), before rep bonuses.
-ns.TIER_REP = { JOURNEYMAN = 75, EXPERT = 125, ARTISAN = 200 }
+-- Base reputation per writ tier, before rep bonuses. Raised in the hotfixes of 2026-12-08, when writs
+-- became one-time quests (they were 75, 125 and 200).
+ns.TIER_REP = { JOURNEYMAN = 175, EXPERT = 225, ARTISAN = 300 }
 
 -- The Legacy perk Diplomat: +2% reputation per rank, up to 5 ranks. Legacy points are spent
 -- per character, so the rank is a character setting (Settings tab).
@@ -32,8 +33,10 @@ end
 ns.POUCHES = { JOURNEYMAN = 284584, EXPERT = 284585, ARTISAN = 284586 }
 ns.POUCH_TIER = {}
 for tier, id in pairs(ns.POUCHES) do ns.POUCH_TIER[id] = tier end
--- Average gold per pouch in copper (Wowhead's "average money contained", 2026-11-19).
-ns.POUCH_AVERAGE = { JOURNEYMAN = 3490, EXPERT = 7507, ARTISAN = 15179 }
+-- Average gold per pouch in copper. Wowhead's "average money contained" (2026-11-19) was 3490, 7507 and
+-- 15179, when pouches paid up to 50s, 1g and 2g. The hotfixes of 2026-12-08 raised that to up to 1g,
+-- 2g 50s and 6g, so these are the old averages times 2, 2.5 and 3 until the pouches you open say more.
+ns.POUCH_AVERAGE = { JOURNEYMAN = 6980, EXPERT = 18768, ARTISAN = 45537 }
 -- The shipped average counts as this many pouches next to the ones you've opened.
 Prices.POUCH_PRIOR = 10
 -- An amount this many times the average isn't from a pouch (something else paid out at once).

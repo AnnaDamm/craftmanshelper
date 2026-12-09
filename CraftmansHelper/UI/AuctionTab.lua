@@ -573,7 +573,7 @@ function Tab:Build()
                 function(v) ah.profession = v; Refresh() end)
         end
         if ah.list == "writs" then
-            for _, box in ipairs({ { "hideDone", "Hide done today" }, { "hideOwned", "Hide writs I have" },
+            for _, box in ipairs({ { "hideDone", "Hide done" }, { "hideOwned", "Hide writs I have" },
                                    { "writItemCost", "Include item cost" } }) do
                 local cb = AceGUI:Create("CheckBox")
                 cb:SetLabel(box[2])

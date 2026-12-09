@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 2.8.0
+
+- **Writs are one-time quests now:** since the hotfixes of December 8 each writ can be turned in once instead of
+  once a day, for more reputation. The addon follows:
+  - A writ you've turned in stays **done**: "Hide done" in Buy Writs, All Writs and the Auction House lists hides it
+    for good, and the reputation plans never pick it. Which writs are done comes from the game, so writs you did
+    before the change count only if the game says so.
+  - **See at a glance whether you've done a writ:** its tooltip says "Already done" or "Not done yet", and "Not done
+    by" lists your other characters who could still use it, with their level when it's too low.
+  - **New reputation:** 175 for Journeyman, 225 for Expert and 300 for Artisan writs (was 75, 125 and 200), with
+    your Diplomat rank on top. Rep per gold, the plans and the route's reputation use them.
+  - **Level limits:** Expert writs need level 20 and Artisan writs level 35. Writs you're too low for show "Needs
+    level 35" and stay off your route and out of the plans. Buy Writs marks them for the character in "Hide done
+    by".
+  - **Bigger coin pouches:** they pay up to 1g, 2g 50s and 6g now. The estimates start from the old averages times
+    2, 2.5 and 3, and learn from the pouches you open from now on; the ones opened before are kept apart.
+  - "Done today" is now "Done" everywhere, and the daily reset countdown is gone: the status bar, the minimap
+    button and `/writs status` show how many of the 150 writs you've done. All Writs' "Hide done" shows it too.
+  - Your other characters' done writs are as of their next login with this version.
 
 - **Mastercraft prices** (contributed by Ceaphyrel): Mastercraft's own Auction House scans can now be the price source (Settings → Price source,
   or Automatic when no other price addon is installed), so players who scan with Mastercraft no longer have to run a

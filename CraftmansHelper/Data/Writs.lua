@@ -1,5 +1,5 @@
 -- Generated from wowhead.com/forever + QuestieDB data (2026-11-12). Edit by hand or regenerate.
--- Key: writ item ID. quest = daily quest the writ starts. item/count = what must be delivered.
+-- Key: writ item ID. quest = the quest the writ starts (one-time since 2026-12-08; daily before). item/count = what must be delivered.
 -- turnIn = key into ns.TurnIns (an NPC ID, or a string key for objects). nil = not known yet; learned in-game on turn-in.
 local _, ns = ...
 

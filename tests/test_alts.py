@@ -21,13 +21,15 @@ function Module:RegisterBucketEvent() end
 function Module:RegisterEvent() end
 function Module:RegisterMessage() end
 function Module:SendMessage() sent = sent + 1 end
-ns.CH = { db = { global = {}, char = { completed = {} } } }
+ns.CH = { db = { global = {}, char = {} } }
 ns.STATUS = { READY = "ready", ACTIVE = "active", INBAGS = "inbags", AVAILABLE = "available", DONE = "done" }
 ns.WritByQuest = { [1000] = 100, [2000] = 200 }
 ns.TIER_REP = { JOURNEYMAN = 75, EXPERT = 125, ARTISAN = 200 }
 ns.Writs[100].tier, ns.Writs[200].tier = "JOURNEYMAN", "ARTISAN"
 ns.Writs[300] = { quest = 3000, item = 3, count = 1, tier = "EXPERT" }
 ns.WritByQuest[3000] = 300
+ns.WRIT_LEVEL = { EXPERT = 20, ARTISAN = 35 }
+function ns.WritLevel(id) return ns.WRIT_LEVEL[ns.Writs[id].tier] end
 ns.UNKNOWN_CONTINENT = 0
 function ns.ResolveZone(map) return map, "Zone" .. map, 1 end
 function ns.DiplomatRank() return diplomat or 0 end
@@ -169,24 +171,26 @@ lua.execute("bags = { [100] = 3 }")
 A.Update(A)
 check("update announces a new count", g.sent == before + 2, g.sent - before)
 
-# Quest log, done today, Diplomat: saved for My Writs' character sections.
+# Quest log, writs done, level, Diplomat: saved for My Writs' character sections and tooltips.
 login("Logger", cls="PRIEST")
 lua.execute("""
     bags = { [300] = 1, [3] = 1 }; bank = { [200] = 1 }
-    logstates = { [100] = { inLog = true, status = "ready" }, [300] = { inLog = false, status = "inbags" } }
-    ns.CH.db.char.completed = { [2000] = now + 500 }
+    logstates = { [100] = { inLog = true, status = "ready" }, [300] = { inLog = false, status = "inbags" },
+                  [200] = { inLog = false, status = "done" } }
     diplomat = 5
+    function UnitLevel() return 30 end
 """)
 A.Snapshot(A)
 c = chars()["Realm-Logger"]
 check("quest log saved with ready state", c.log[100] is True and c.log[300] is None, (c.log[100], c.log[300]))
-check("done today saved by writ", c.done[200] == 1500, c.done[200])
+check("writs done saved", c.finished[200] is True and c.finished[100] is None and c.finished[300] is None)
+check("level saved", c.level == 30, c.level)
 check("Diplomat rank saved", c.diplomat == 5)
 lua.execute("diplomat = 0")
 
 st = A.WritStates(c, True)
 by = {x.id: x for x in st.values()}
-check("alt states: log, bags; done-today bank writ left out", sorted(by) == [100, 300], sorted(by))
+check("alt states: log, bags; a done bank writ left out", sorted(by) == [100, 300], sorted(by))
 check("alt state: ready from the log", by[100].status == "ready")
 check("alt state: unstarted writ in bags", by[300].status == "inbags" and not by[300].bankOnly)
 check("alt state: item counted from bags and bank", by[300].have == 1 and by[300].need == 1)
@@ -196,9 +200,13 @@ r = A.Rep(c, st)
 check("alt rep uses the alt's Diplomat", r.count == 2 and r.rep == 82 + 137 and r.ready.count == 1 and r.ready.rep == 82,
       (r.count, r.rep, r.ready.rep))
 
-lua.execute("now = 2000")  # past the reset: the writ done yesterday counts again
+lua.execute("now = 200000")  # a day later: writs are one-time quests, so it stays done
 by = {x.id: x for x in A.WritStates(c, True).values()}
-check("after the reset: bank writ listed, marked bank only", 200 in by and by[200].bankOnly is True)
+check("a done writ stays done the next day", 200 not in by, sorted(by))
+c.finished[200] = None
+by = {x.id: x for x in A.WritStates(c, True).values()}
+check("a bank writ not done yet: listed, marked bank only", 200 in by and by[200].bankOnly is True)
+lua.execute("now = 1000")
 
 # Others: this realm and faction, not you.
 login("Logger", cls="PRIEST")
@@ -215,7 +223,7 @@ check("shop choices: you first, then the others", order[0] == me == "Realm-Logge
 key, entry = A.ShopFor(A)
 check("shopping for you by default", key == me and entry is None)
 states, entry = A.ShopStates(A)
-check("your states from the Tracker", entry is None and len(states) == 2, len(states))  # logstates: writs 100 and 300
+check("your states from the Tracker", entry is None and len(states) == 3, len(states))  # logstates: 100, 200, 300
 lua.execute('ns.CH.db.char.shopFor = "Realm-Main Stormhammer"')
 key, entry = A.ShopFor(A)
 check("shopping for another character", key == "Realm-Main Stormhammer" and entry.name == "Main")
@@ -226,18 +234,33 @@ lua.execute('ns.CH.db.char.shopFor = "Realm-Gone"')
 check("a forgotten character falls back to you", A.ShopFor(A)[0] == me)
 lua.execute("ns.CH.db.char.shopFor = nil")
 
-# Done today by: you (the Tracker), another character (as of its last login), or any of you.
+# Done by: you (the Tracker), another character (as of its last login), or any of you.
 lua.execute("""now = 1000
     chars = ns.CH.db.global.characters
-    chars["Realm-Main Stormhammer"].done = { [200] = 1500, [300] = 900 }
+    chars["Realm-Main Stormhammer"].finished = { [200] = true }
+    chars["Realm-Main Stormhammer"].level = 25
+    chars["Realm-Main Stormhammer"].done = { [300] = 999999 } -- a daily entry from before: ignored
     ns.CH.Tracker.GetState = function(_, id) return { status = id == 100 and "done" or "available" } end""")
 main = "Realm-Main Stormhammer"
-check("done today by you", A.DoneToday(A, None, 100) and A.DoneToday(A, me, 100) and not A.DoneToday(A, None, 200))
-check("done today by another character", A.DoneToday(A, main, 200) and not A.DoneToday(A, main, 100))
-check("another character's turn-in from before the reset doesn't count", not A.DoneToday(A, main, 300))
-check("done today by any of you", A.DoneToday(A, "ANY", 100) and A.DoneToday(A, "ANY", 200)
-      and not A.DoneToday(A, "ANY", 300))
-check("done today by a forgotten character: no", not A.DoneToday(A, "Realm-Gone", 200))
+check("done by you", A.Done(A, None, 100) and A.Done(A, me, 100) and not A.Done(A, None, 200))
+check("done by another character", A.Done(A, main, 200) and not A.Done(A, main, 100))
+check("an old daily entry doesn't count as done", not A.Done(A, main, 300))
+check("done by any of you", A.Done(A, "ANY", 100) and A.Done(A, "ANY", 200) and not A.Done(A, "ANY", 300))
+check("done by a forgotten character: no", not A.Done(A, "Realm-Gone", 200))
+
+# Who could still use a writ: other characters seen since writs became one-time, with a level note.
+nd = {h.name: h for h in A.NotDoneBy(A, 300).values()}
+check("not done by: another character who hasn't done it", "Main" in nd and nd["Main"].levelNeeded is None, list(nd))
+check("not done by: left out once done", "Main" not in [h.name for h in A.NotDoneBy(A, 200).values()])
+lua.execute("ns.Writs[100].tier = 'ARTISAN'")
+nd = {h.name: h for h in A.NotDoneBy(A, 100).values()}
+check("not done by: too low a level is noted", nd["Main"].levelNeeded == 35, nd["Main"].levelNeeded)
+lua.execute("ns.Writs[100].tier = 'JOURNEYMAN'")
+check("not done by: characters not seen since the change are left out",
+      all(chars()[o.key].finished is not None for o in A.Others(A).values()
+          if o.entry.name in [h.name for h in A.NotDoneBy(A, 300).values()]))
+check("level of another character", A.LevelOf(A, main) == 25 and A.LevelOf(A, "Realm-Gone") is None)
+check("level of you", A.LevelOf(A, None) == 30)
 key, lst, order, others = A.DoneByChoices(A)
 order = list(order.values())
 check("done by: you by default, then the others, then any", key == me and order[0] == me and order[-1] == "ANY"

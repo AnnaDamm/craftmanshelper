@@ -1,5 +1,5 @@
 -- Marks recipes that craft an item a writ asks for: in the trainer's list, and in the
--- profession window's recipe list. A small daily-quest icon after the name, with the
+-- profession window's recipe list. A small quest icon after the name, with the
 -- writs on hover. The trainer's own recipe tooltip gets the same lines.
 local _, ns = ...
 local CH = ns.CH
@@ -7,7 +7,7 @@ local CH = ns.CH
 local Marks = CH:NewModule("RecipeMarks", "AceEvent-3.0")
 CH.RecipeMarks = Marks
 
-local ICON = "Interface\\GossipFrame\\DailyQuestIcon"
+local ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 local SIZE = 14
 
 local function On()

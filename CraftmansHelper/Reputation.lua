@@ -20,13 +20,14 @@ function Rep.OfWrit(writID)
     return ns.WritRep(writID) or 0
 end
 
--- The writs you have and can still turn in today: in your quest log or bags, and their
--- reputation; plus writs only in your bank. Each writ counts once (once a day).
+-- The writs you have and can still turn in: in your quest log or bags, and their reputation;
+-- plus writs only in your bank. Each writ counts once (it's a one-time quest), and writs you're
+-- too low a level to start don't count.
 -- Returns { count, rep, ready = { count, rep }, bank = { count, rep } }.
 function Rep.Held()
     local out = { count = 0, rep = 0, ready = { count = 0, rep = 0 }, bank = { count = 0, rep = 0 } }
     for writID, s in pairs(CH.Tracker:GetAllStates()) do
-        if s.status ~= STATUS.DONE then
+        if s.status ~= STATUS.DONE and (s.inLog or not s.levelNeeded) then
             local r = Rep.OfWrit(writID)
             if s.inLog or (s.writsInBags or 0) > 0 then
                 out.count, out.rep = out.count + 1, out.rep + r
@@ -142,7 +143,7 @@ function Rep.Cheapest(entries, need)
     return out
 end
 
--- How to reach a reputation goal today, or nil (no goal given and your standing is unknown or at
+-- How to reach a reputation goal, or nil (no goal given and your standing is unknown or at
 -- the top). goal = an amount of reputation; nil = what's left to your next standing.
 --   { goal (when given), nextName (without a goal), toGo = the goal or the rep to the next standing,
 --     have = rep from the writs you have (quest log, bags and bank), need = toGo - have,
@@ -150,9 +151,10 @@ end
 --     net = cost minus their coin pouches as Settings count them (picked on that),
 --     pouch = their coin pouches whatever the Settings say, after = cost - pouch,
 --     forSale = how many writs you could buy (when it can't),
---     short = true when a goal is more than every writ for sale gives today: then writs, cost,
+--     short = true when a goal is more than every writ for sale gives: then writs, cost,
 --       rep, net, pouch and after are for all of them }
--- Writs you have or have done today aren't bought again: each can be turned in once a day.
+-- Writs you have or have done aren't bought again: each can be turned in once (one-time quests),
+-- and writs you're too low a level to start aren't bought.
 function Rep.GoalPlan(goal)
     local out
     if goal then
@@ -170,7 +172,7 @@ function Rep.GoalPlan(goal)
     for writID in pairs(ns.Writs) do
         local s = CH.Tracker:GetState(writID)
         local owned = s.inLog or (s.writsInBags or 0) > 0 or (s.writsTotal or 0) > 0
-        if s.status ~= STATUS.DONE and not owned then
+        if s.status ~= STATUS.DONE and not owned and not s.levelNeeded then
             local e = ns.Prices.GetWritBuyEstimate(writID)
             if e and e.cost and e.rep then
                 -- Picked on the cost after the coin pouch; one that pays for itself counts as free.
@@ -182,7 +184,7 @@ function Rep.GoalPlan(goal)
     local pick = Rep.Cheapest(entries, out.need)
     if not pick then
         out.forSale = #entries
-        -- A goal you set: the most you can get today. (Your next standing just says it's too far.)
+        -- A goal you set: the most you can get. (Your next standing just says it's too far.)
         if goal and #entries > 0 then
             pick = Rep.Cheapest(entries, all)
             out.short = true
@@ -202,7 +204,7 @@ function Rep.GoalPlan(goal)
     return out
 end
 
--- How to reach your next standing today (Rep.GoalPlan without a goal).
+-- How to reach your next standing (Rep.GoalPlan without a goal).
 function Rep.NextStandingPlan()
     return Rep.GoalPlan(nil)
 end

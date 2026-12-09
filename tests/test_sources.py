@@ -25,7 +25,7 @@ ns.TurnIns = {
 }
 ns.WritByQuest = { [1000] = 100, [2000] = 200 }
 
-CH = { db = { global = { learned = {} }, char = { completed = {} } } }
+CH = { db = { global = { learned = {} }, char = { writsDone = {} } } }
 function CH:NewModule(name)
     return { SendMessage = function() end, RegisterMessage = function() end }
 end
@@ -152,19 +152,29 @@ T.Refresh(T)
 rec = g.CH.db["global"].learned[2000]
 check("refresh records marker", rec is not None and rec.source == "marker" and abs(rec.x - 30) < 1e-9)
 
-# Refresh saves what the server says is done today (for your other characters), until the reset;
-# an entry still current is kept.
-lua.execute("CH.db.char.completed = { [2000] = 5000 }; flagged = { [1000] = true, [2000] = true }")
+# Refresh saves what the server says is done (for your other characters). Writs are one-time
+# quests: an entry is kept for good, with the time it was first seen.
+reset()
+lua.execute("CH.db.char.writsDone = { [2000] = 5 }; flagged = { [1000] = true, [2000] = true }")
 T.Refresh(T)
-done = g.CH.db["char"].completed
-check("refresh saves server completions until the reset", done[1000] is not None and done[1000] > 1000
-      and done[2000] == 5000, (done[1000], done[2000]))
-lua.execute("CH.db.char.completed = { [1000] = 900 }; flagged = { [1000] = true }")
+done = g.CH.db["char"].writsDone
+check("refresh saves server completions", done[1000] is not None and done[2000] == 5, (done[1000], done[2000]))
+check("a saved completion is done", T.GetState(T, 200).status == "done")
+lua.execute("flagged = nil")
 T.Refresh(T)
-check("refresh renews an expired entry", g.CH.db["char"].completed[1000] > 1000)
-lua.execute("CH.db.char.completed = {}; flagged = nil")
+check("a writ seen done stays done", T.GetState(T, 100).status == "done" and T.GetState(T, 200).status == "done")
+lua.execute("CH.db.char.writsDone = {}; flagged = nil")
 T.Refresh(T)
-check("refresh: nothing done, nothing saved", len(list(g.CH.db["char"].completed.keys())) == 0)
+check("refresh: nothing done, nothing saved", len(list(g.CH.db["char"].writsDone.keys())) == 0)
+check("not done yet: available", T.GetState(T, 100).status == "available")
+
+# Level limits: Expert writs need level 20, Artisan writs 35.
+lua.execute("ns.Writs[100].tier = 'ARTISAN'; function UnitLevel() return level end; level = 30")
+check("too low a level: the level needed", T.BuildState(T, 100).levelNeeded == 35)
+lua.execute("level = 35")
+check("high enough: no level needed", T.BuildState(T, 100).levelNeeded is None)
+lua.execute("ns.Writs[100].tier = 'JOURNEYMAN'; level = 1")
+check("Journeyman writs need no level", T.BuildState(T, 100).levelNeeded is None)
 
 print()
 if failures:

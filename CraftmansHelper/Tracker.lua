@@ -1,5 +1,6 @@
--- Writ state tracking: what's done today, what's in the quest log or bags,
--- and what's ready to turn in. Also records turn-in locations as you play.
+-- Writ state tracking: which writs are done (each is a one-time quest since the hotfixes of
+-- 2026-12-08; they were daily before), what's in the quest log or bags, and what's ready to turn
+-- in. Also records turn-in locations as you play.
 local _, ns = ...
 local CH = ns.CH
 
@@ -10,8 +11,8 @@ local STATUS = {
     READY = "ready",         -- in quest log, objectives met: go deliver it
     ACTIVE = "active",       -- in quest log, still missing the item
     INBAGS = "inbags",       -- writ item in bags, quest not accepted yet
-    AVAILABLE = "available", -- not done today, player doesn't hold the writ
-    DONE = "done",           -- completed since the last daily reset
+    AVAILABLE = "available", -- not done yet, player doesn't hold the writ
+    DONE = "done",           -- turned in: writs are one-time quests
 }
 ns.STATUS = STATUS
 
@@ -21,48 +22,28 @@ local IsQuestFlaggedCompleted = C_QuestLog.IsQuestFlaggedCompleted
 local states = {}  -- [writID] = state table, rebuilt by Refresh()
 
 ---------------------------------------------------------------------------
--- Daily reset
+-- Done
 ---------------------------------------------------------------------------
 
-function Tracker:SecondsUntilReset()
-    if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then
-        local s = C_DateAndTime.GetSecondsUntilDailyReset()
-        if s and s > 0 then return s end
-    end
-    if GetQuestResetTime then
-        local s = GetQuestResetTime()
-        if s and s > 0 then return s end
-    end
-    return 86400
+-- Done = the server says so, or we saw the turn-in ourselves (covers the short window before
+-- IsQuestFlaggedCompleted catches up). Writs are one-time quests, so it stays done.
+local function IsDone(questID)
+    return IsQuestFlaggedCompleted(questID) or CH.db.char.writsDone[questID] ~= nil
 end
 
-function Tracker:NextResetTime()
-    return GetServerTime() + self:SecondsUntilReset()
+-- The level a writ asks for before you can start it (Expert 20, Artisan 35), or nil.
+ns.WRIT_LEVEL = { EXPERT = 20, ARTISAN = 35 }
+function ns.WritLevel(writID)
+    local w = ns.Writs[writID]
+    return w and ns.WRIT_LEVEL[w.tier]
 end
 
-function Tracker:ScheduleResetRefresh()
-    if self.resetTimer then self:CancelTimer(self.resetTimer) end
-    self.resetTimer = self:ScheduleTimer(function()
-        self:PruneCompleted()
-        self:Refresh()
-        self:ScheduleResetRefresh()
-    end, self:SecondsUntilReset() + 5)
-end
-
-function Tracker:PruneCompleted()
-    local now = GetServerTime()
-    local completed = CH.db.char.completed
-    for questID, expires in pairs(completed) do
-        if expires <= now then completed[questID] = nil end
-    end
-end
-
--- Done today = server says so, or we saw the turn-in ourselves (covers the
--- short window before IsQuestFlaggedCompleted catches up).
-local function IsDoneToday(questID)
-    if IsQuestFlaggedCompleted(questID) then return true end
-    local expires = CH.db.char.completed[questID]
-    return expires ~= nil and expires > GetServerTime()
+-- Whether a character of `level` (yours when nil) can start the writ.
+function ns.CanStartWrit(writID, level)
+    local need = ns.WritLevel(writID)
+    if not need then return true end
+    level = level or (UnitLevel and UnitLevel("player")) or 0
+    return level >= need
 end
 
 ---------------------------------------------------------------------------
@@ -194,10 +175,12 @@ function Tracker:BuildState(writID)
     s.writsTotal = GetItemCount(writID, true) or s.writsInBags -- includes bank
     s.have = CountItem(w)
     s.need = w.count
+    -- Too low a level to start it (only matters for writs not in the log yet).
+    s.levelNeeded = not ns.CanStartWrit(writID) and ns.WritLevel(writID) or nil
 
     if s.inLog then
         s.status = IsReady(w.quest, s.have, s.need, s.writsInBags) and STATUS.READY or STATUS.ACTIVE
-    elseif IsDoneToday(w.quest) then
+    elseif IsDone(w.quest) then
         s.status = STATUS.DONE
     elseif s.writsInBags > 0 then
         s.status = STATUS.INBAGS
@@ -216,13 +199,11 @@ end
 
 function Tracker:Refresh()
     local learned = CH.db.global.learned
-    local completed, now = CH.db.char.completed, GetServerTime()
+    local done, now = CH.db.char.writsDone, GetServerTime()
     for writID, w in pairs(ns.Writs) do
-        -- Done today per the server, also when the addon didn't see the turn-in (turned in before it
-        -- was installed, or with it off): saved until the reset, so your other characters see it too.
-        if IsQuestFlaggedCompleted(w.quest) and not ((completed[w.quest] or 0) > now) then
-            completed[w.quest] = self:NextResetTime()
-        end
+        -- Done per the server, also when the addon didn't see the turn-in (turned in before it was
+        -- installed, or with it off): saved, so your other characters see it too.
+        if not done[w.quest] and IsQuestFlaggedCompleted(w.quest) then done[w.quest] = now end
         -- Writs in the log mark their turn-in on the map: record it (once) before building state.
         if not learned[w.quest] and C_QuestLog.GetLogIndexForQuestID(w.quest) then
             self:RecordMarker(w.quest)
@@ -251,6 +232,7 @@ function Tracker:Signature()
         local s = states[writID]
         local t = s and s.turnIn
         parts[i] = s and table.concat({ s.status, s.have, s.writsInBags, s.writsTotal, tostring(s.inLog),
+            tostring(s.levelNeeded),
             t and tostring(t.map) or "", t and tostring(t.x) or "", t and tostring(t.y) or "", t and t.name or "" }, ",")
             or ""
     end
@@ -266,9 +248,10 @@ function Tracker:GetAllStates()
 end
 
 function Tracker:GetCounts()
-    local c = { ready = 0, active = 0, inbags = 0, available = 0, done = 0, notDone = 0 }
+    local c = { ready = 0, active = 0, inbags = 0, available = 0, done = 0, notDone = 0, total = 0 }
     for _, s in pairs(states) do
         c[s.status] = c[s.status] + 1
+        c.total = c.total + 1
         if s.status ~= STATUS.DONE then c.notDone = c.notDone + 1 end
     end
     return c
@@ -311,7 +294,7 @@ end
 
 function Tracker:QUEST_TURNED_IN(_, questID)
     if not ns.WritByQuest[questID] then return end
-    CH.db.char.completed[questID] = self:NextResetTime()
+    CH.db.char.writsDone[questID] = GetServerTime()
 
     local p = self.pendingTurnIn
     if p and p.questID == questID and p.map then
@@ -337,7 +320,6 @@ function Tracker:OnItemDataLoaded(_, itemID)
 end
 
 function Tracker:OnEnable()
-    self:PruneCompleted()
     self:RegisterBucketEvent({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "BAG_UPDATE_DELAYED" },
         0.3, "Refresh")
     self:RegisterEvent("GET_ITEM_INFO_RECEIVED", "OnItemDataLoaded")
@@ -345,7 +327,7 @@ function Tracker:OnEnable()
     self:RegisterEvent("QUEST_COMPLETE")
     self:RegisterEvent("QUEST_TURNED_IN")
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "Refresh")
-    self:ScheduleResetRefresh()
+    self:RegisterEvent("PLAYER_LEVEL_UP", function() self:ScheduleTimer("Refresh", 0.5) end)
 
     -- Warm the item cache so names and icons are ready when the window opens.
     if C_Item and C_Item.RequestLoadItemDataByID then

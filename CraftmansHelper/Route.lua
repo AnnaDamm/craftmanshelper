@@ -34,10 +34,10 @@ local function ShortestPath()
 end
 
 -- A writ belongs on the route when it can be delivered right now, or as soon
--- as it's started (writ in bags + item in hand).
+-- as it's started (writ in bags + item in hand, and you're the level it asks for).
 local function IsDeliverable(s)
     if s.status == STATUS.READY then return true end
-    return s.status == STATUS.INBAGS and s.have >= s.need
+    return s.status == STATUS.INBAGS and s.have >= s.need and not s.levelNeeded
 end
 
 -- Turn-ins at the same spot (to ~1% of the map) are one stop, whatever the data source.

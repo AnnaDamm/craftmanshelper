@@ -1,5 +1,6 @@
 -- Adds writ information to item tooltips:
---   on a Craftsman's Writ: today's status, the item it needs, where it goes
+--   on a Craftsman's Writ: whether you've done it (a one-time quest), which of your characters
+--   still can, the item it needs, where it goes
 --   on a crafted item that a writ asks for: which writs, and their status
 local _, ns = ...
 local CH = ns.CH
@@ -23,8 +24,8 @@ local STATUS_TEXT = {
     [STATUS.READY] = { "Ready to deliver", 0.13, 1, 0.13 },
     [STATUS.ACTIVE] = { "In your quest log", 1, 0.31, 0.31 },
     [STATUS.INBAGS] = { "Not started", 1, 0.63, 0.13 },
-    [STATUS.AVAILABLE] = { "Available today", 1, 1, 1 },
-    [STATUS.DONE] = { "Done today", 0.5, 0.5, 0.5 },
+    [STATUS.AVAILABLE] = { "Not done yet", 0.13, 1, 0.13 },
+    [STATUS.DONE] = { "Already done", 1, 0.31, 0.31 },
 }
 
 local function ItemName(id, fallback)
@@ -63,7 +64,20 @@ local function AddWritInfo(tooltip, writID)
     local st = STATUS_TEXT[s.status]
     tooltip:AddLine(" ")
     tooltip:AddDoubleLine("Craftman's Helper", ns.TIER_NAMES[s.writ.tier], HEADER_R, HEADER_G, HEADER_B, 0.6, 0.6, 0.6)
-    tooltip:AddDoubleLine("Today", st[1], 1, 0.82, 0, st[2], st[3], st[4])
+    if s.levelNeeded and not s.inLog and s.status ~= STATUS.DONE then
+        tooltip:AddDoubleLine("You", st[1] .. ", needs level " .. s.levelNeeded, 1, 0.82, 0, 1, 0.63, 0.13)
+    else
+        tooltip:AddDoubleLine("You", st[1], 1, 0.82, 0, st[2], st[3], st[4])
+    end
+    -- Writs are one-time quests: which of your other characters could still use this one.
+    local others = CH.Alts:NotDoneBy(writID)
+    if #others > 0 then
+        local names = {}
+        for _, h in ipairs(others) do
+            table.insert(names, CH.Alts.ColoredName(h) .. (h.levelNeeded and (" (level " .. h.levelNeeded .. ")") or ""))
+        end
+        tooltip:AddDoubleLine("Not done by", table.concat(names, ", "), 1, 0.82, 0, 1, 1, 1)
+    end
     local haveColor = s.have >= s.need and { 0.13, 1, 0.13 } or { 1, 0.31, 0.31 }
     tooltip:AddDoubleLine("Needs", string.format("%s  %d/%d", ItemName(s.writ.item, s.writ.name), math.min(s.have, s.need), s.need),
         1, 0.82, 0, haveColor[1], haveColor[2], haveColor[3])

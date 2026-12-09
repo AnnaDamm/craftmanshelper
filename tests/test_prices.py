@@ -32,6 +32,10 @@ lua.execute(STUBS)
 g = lua.globals()
 lua.execute("function _load(src, name) local f = assert(loadstring(src, name)); f('CraftmansHelper', ns) end")
 g._load((ADDON / "Prices.lua").read_text(encoding="utf-8"), "Prices.lua")
+_new = lua.eval("{ ns.TIER_REP.JOURNEYMAN, ns.TIER_REP.EXPERT, ns.TIER_REP.ARTISAN, ns.POUCH_AVERAGE.JOURNEYMAN, ns.POUCH_AVERAGE.EXPERT, ns.POUCH_AVERAGE.ARTISAN }")
+NEW_VALUES = [_new[i] for i in range(1, 7)]
+# The checks below were worked out with the values from before writs became one-time quests.
+lua.execute("ns.TIER_REP = { JOURNEYMAN = 75, EXPERT = 125, ARTISAN = 200 }; ns.POUCH_AVERAGE = { JOURNEYMAN = 3490, EXPERT = 7507, ARTISAN = 15179 }")
 P = g.ns.Prices
 fmt = g.ns.FormatMoney
 
@@ -43,6 +47,9 @@ def check(name, cond, detail=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else f"  {detail}"))
     failures += 0 if cond else 1
 
+
+check("one-time writs: 175 / 225 / 300 reputation", NEW_VALUES[:3] == [175, 225, 300], NEW_VALUES[:3])
+check("coin pouch estimates: old averages x2, x2.5, x3", NEW_VALUES[3:] == [6980, 18768, 45537], NEW_VALUES[3:])
 
 # Money formatting
 for copper, want in [(14239, "1g 42s 39c"), (4239, "42s 39c"), (5, "5c"), (0, "0c"),
