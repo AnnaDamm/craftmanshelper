@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Mastercraft prices** (contributed by Ceaphyrel): Mastercraft's own Auction House scans can now be the price source (Settings → Price source,
+  or Automatic when no other price addon is installed), so players who scan with Mastercraft no longer have to run a
+  second scan with another addon. Writ tooltips, Buy Writs and the Route tab's worth-buying list use its lowest
+  buyout for the writ and its item. Each price is aged by when Mastercraft last saw that item, and Buy Writs shows
+  when it last scanned. It reads only your realm and faction's prices, and Mastercraft is not required.
+
 - **Naowh Forever prices** (contributed by Llyth): Naowh Forever's Auction Prices can now be the price source (Settings → Price source,
   or Automatic when no other price addon is installed). Writ tooltips, Buy Writs and the Route tab's worth-buying
   list use its lowest buyout for the writ and its item, so you get the full cost and rep per gold. Buy Writs shows

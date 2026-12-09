@@ -242,6 +242,65 @@ lua.execute("SnapPriceDB = nil; ns.CH.db.profile.priceSource = 'NAOWH'; NaowhFor
 check("Naowh Forever chosen, Auction Prices module off: no prices", P.ActiveSource() is None)
 lua.execute("ns.CH.db.profile.priceSource = 'AUTO'; NaowhForever = nil; GetServerTime = nil")
 
+# Mastercraft: its saved data (no API), MastercraftDB.prices, after Naowh Forever in auto.
+lua.execute("""GetServerTime = function() return 1700086400 end
+MastercraftDB = { prices = {
+    ["Doomhowl-Alliance"] = { lastScan = 1700000000, items = {
+        [1] = { p = 5500, t = 1700000000, n = 7, tiers = { { 5500, 3 }, { 6000, 4 } } },
+        [2] = { p = 1200, t = 1699913600 },
+        [3] = { p = 4000, t = 1700000000, gone = true },
+        [4] = { p = 0,    t = 1700000000 },
+    } },
+    ["Doomhowl-Horde"] = { lastScan = 1700086400, items = { [1] = { p = 1, t = 1700086400 } } },
+} }""")
+check("auto picks Mastercraft", P.ActiveSource() == "MASTERCRAFT" and P.SourceName() == "Mastercraft")
+price, age = P.GetItemPrice(1)
+check("Mastercraft: lowest buyout per item, aged by when it was seen", price == 5500 and abs(age - 1) < 1e-9,
+      (price, age))
+price, age = P.GetItemPrice(2)
+check("Mastercraft: each price carries its own time", abs(age - 2) < 1e-9, age)
+check("Mastercraft: item gone from the AH gives no price", P.GetItemPrice(3) is None)
+check("Mastercraft: a price of 0 gives no price", P.GetItemPrice(4) is None)
+check("Mastercraft: item it hasn't looked up gives no price", P.GetItemPrice(5) is None)
+check("Mastercraft: last scan", P.LastFullScan() == 1700000000)
+e = P.GetWritEstimate(100, True)
+check("Mastercraft: writ + item cost", e is not None and e.writMissing and e.cost == 5500, e and e.cost)
+
+# The realm key is Mastercraft's own shortening of the realm name, not GetRealmName().
+lua.execute("""MastercraftDB.prices = {
+    ["eu-pvp-Alliance"] = { lastScan = 1700000000, items = { [1] = { p = 777, t = 1700000000 } } } }
+GetRealmName = function() return "EU Realm 1 PvP" end""")
+check("Mastercraft: this faction's only book is used whatever its key", P.GetItemPrice(1)[0] == 777,
+      P.GetItemPrice(1))
+lua.execute("""MastercraftDB.prices["us-pve-Alliance"] =
+    { lastScan = 1700086400, items = { [1] = { p = 31337, t = 1700086400 } } }""")
+check("Mastercraft: another realm's newer book is not used for this realm", P.GetItemPrice(1)[0] == 777,
+      P.GetItemPrice(1))
+lua.execute('GetRealmName = function() return "US Realm 2 PvE" end')
+check("Mastercraft: the book of the realm you are on is used", P.GetItemPrice(1)[0] == 31337, P.GetItemPrice(1))
+lua.execute('GetRealmName = function() return "EU Realm 9 RP" end')
+check("Mastercraft: no book for this realm gives no price", P.GetItemPrice(1) is None)
+lua.execute('GetRealmName = function() return "Doomhowl" end')
+
+# Installed but nothing scanned yet, and malformed saved data, must not error.
+for broken in ("MastercraftDB = {}", "MastercraftDB = { prices = {} }",
+               'MastercraftDB = { prices = { ["Doomhowl-Alliance"] = { items = {} } } }',
+               'MastercraftDB = { prices = { ["Doomhowl-Alliance"] = { items = { [1] = "nope" } } } }',
+               'MastercraftDB = "garbage"'):
+    lua.execute(broken)
+    check("Mastercraft: " + broken[:44], P.GetItemPrice(1) is None and P.LastFullScan() is None)
+
+lua.execute("""MastercraftDB = { prices = { ["Doomhowl-Alliance"] =
+    { lastScan = 1700000000, items = { [1] = { p = 5500, t = 1700000000 } } } } }
+NaowhForever = { AuctionPrice = function() return 6600, 1700000000 end }""")
+check("Naowh Forever still before Mastercraft", P.ActiveSource() == "NAOWH")
+lua.execute("NaowhForever = nil; ns.CH.db.profile.priceSource = 'MASTERCRAFT'")
+check("Mastercraft chosen", P.ActiveSource() == "MASTERCRAFT" and P.GetItemPrice(1)[0] == 5500)
+lua.execute("MastercraftDB = nil")
+check("Mastercraft chosen but not installed: no prices", P.ActiveSource() is None)
+lua.execute("ns.CH.db.profile.priceSource = 'AUTO'; GetServerTime = nil")
+
+
 # Coin pouch cashback
 lua.execute("""Auctionator = AuctionatorStub; TSM_API = nil
 prices = { [1] = 14239, [2] = 2500, [100] = 1000, [200] = 1000 }
