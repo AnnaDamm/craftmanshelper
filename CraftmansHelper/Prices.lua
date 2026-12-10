@@ -319,50 +319,81 @@ SOURCES.MASTERCRAFT = {
 -- CraftProfit.Calc: GetCraftRecipe(itemID) -> a recipe this character knows that makes the item, and
 -- Get(recipeID) -> { cost, costComplete, quantity (expected items per craft), reagents = { { itemID } } }.
 -- An item this character can craft is priced at what crafting it costs when that is cheaper than buying
--- it, so writs you can fill yourself show what they really cost you. Read defensively: none of this is
--- documented as an API for other addons.
+-- it, so writs you can fill yourself show what they really cost you. Read defensively: apart from
+-- Calc:ReagentCostCrafted ("for companion addons") none of this is documented as an API for other addons.
 local function CraftProfitAPI()
     local cp = _G.CraftProfit
     if type(cp) == "table" and type(cp.GetReagentCost) == "function" then return cp end
 end
 
-local function CraftProfitAge(cp, itemID)
-    if type(cp.GetPriceAge) ~= "function" then return nil end
+-- Age in days of an Auction House price; vendor prices never go stale, so they have none.
+local function CraftProfitAge(cp, itemID, kind)
+    if kind == "vendor" or type(cp.GetPriceAge) ~= "function" then return nil end
     local ok, seconds = pcall(cp.GetPriceAge, cp, itemID)
     if ok and type(seconds) == "number" and seconds >= 0 then return seconds / 86400 end
 end
 
--- Copper for one crafted item and the age of its oldest reagent price, or nil when this character
--- has no recipe for it or a reagent has no price.
-local function CraftProfitCraftCost(cp, itemID)
+local function CraftProfitCalc(cp)
     local calc = cp.Calc
-    if type(calc) ~= "table" or type(calc.GetCraftRecipe) ~= "function" or type(calc.Get) ~= "function" then
-        return nil
-    end
+    if type(calc) == "table" and type(calc.Get) == "function" then return calc end
+end
+
+-- The recipe this character would craft the item with, or nil.
+local function CraftProfitRecipe(calc, itemID)
+    if type(calc.GetCraftRecipe) ~= "function" then return nil end
     local ok, recipeID = pcall(calc.GetCraftRecipe, calc, itemID)
-    if not ok or not recipeID then return nil end
-    local okEco, eco = pcall(calc.Get, calc, recipeID)
-    if not okEco or type(eco) ~= "table" or not eco.costComplete then return nil end
+    return ok and recipeID or nil
+end
+
+-- Copper for one crafted item, or nil when a reagent has no price. CraftProfit's own
+-- ReagentCostCrafted is the reference; this is the fallback for versions without it.
+local function CraftProfitCraftCost(calc, recipeID)
+    local ok, eco = pcall(calc.Get, calc, recipeID)
+    if not ok or type(eco) ~= "table" or not eco.costComplete then return nil end
     local cost, made = tonumber(eco.cost), tonumber(eco.quantity)
     if not (cost and made and cost > 0 and made > 0) then return nil end
+    return cost / made
+end
+
+-- Age in days of the oldest Auction House price among a recipe's reagents.
+local function CraftProfitCraftAge(cp, calc, recipeID)
+    local ok, eco = pcall(calc.Get, calc, recipeID)
+    if not ok or type(eco) ~= "table" or type(eco.reagents) ~= "table" then return nil end
     local age
-    for _, reagent in ipairs(type(eco.reagents) == "table" and eco.reagents or {}) do
-        local a = type(reagent) == "table" and reagent.itemID and CraftProfitAge(cp, reagent.itemID)
+    for _, reagent in ipairs(eco.reagents) do
+        local a = type(reagent) == "table" and reagent.itemID and CraftProfitAge(cp, reagent.itemID, reagent.kind)
         if a and (not age or a > age) then age = a end
     end
-    return cost / made, age
+    return age
+end
+
+-- Copper for one item, its kind ("craft", "ah" or "vendor") and, when crafted, the recipe.
+local function CraftProfitCost(cp, itemID)
+    local calc = CraftProfitCalc(cp)
+    if calc and type(calc.ReagentCostCrafted) == "function" then
+        local ok, unit, kind, recipeID = pcall(calc.ReagentCostCrafted, calc, itemID)
+        if ok and type(unit) == "number" and unit > 0 then return unit, kind, recipeID end
+        if ok then return nil end
+    end
+    local ok, buy, kind = pcall(cp.GetReagentCost, cp, itemID)
+    if not ok or type(buy) ~= "number" or buy <= 0 then buy, kind = nil, nil end
+    local recipeID = calc and CraftProfitRecipe(calc, itemID)
+    local craft = recipeID and CraftProfitCraftCost(calc, recipeID)
+    if craft and (not buy or craft < buy) then return craft, "craft", recipeID end
+    return buy, kind
 end
 
 SOURCES.CRAFTPROFIT = {
     available = function() return CraftProfitAPI() ~= nil end,
     get = function(itemID)
         local cp = CraftProfitAPI()
-        local ok, buy = pcall(cp.GetReagentCost, cp, itemID)
-        if not ok or type(buy) ~= "number" or buy <= 0 then buy = nil end
-        local craft, craftAge = CraftProfitCraftCost(cp, itemID)
-        if craft and (not buy or craft < buy) then return craft, craftAge end
-        if not buy then return nil end
-        return buy, CraftProfitAge(cp, itemID)
+        local unit, kind, recipeID = CraftProfitCost(cp, itemID)
+        if not unit then return nil end
+        if kind == "craft" then
+            local calc = CraftProfitCalc(cp)
+            return unit, calc and recipeID and CraftProfitCraftAge(cp, calc, recipeID)
+        end
+        return unit, CraftProfitAge(cp, itemID, kind)
     end,
 }
 

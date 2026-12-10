@@ -344,6 +344,38 @@ e = P.GetWritEstimate(100, True)
 check("CraftProfit: writ at its AH price + item at its crafting cost", e.writIncluded and e.cost == 900 + 3000,
       e and e.cost)
 
+# Vendor prices never go stale: no age for a vendor item, and a vendor reagent doesn't age a craft.
+lua.execute("""CraftProfit.buy[6] = 800
+CraftProfit.kinds = { [6] = 'vendor', [12] = 'vendor' }
+cpAges[6] = 30 * 86400
+cpAges[12] = 30 * 86400
+CraftProfit.recipes[7] = 507
+CraftProfit.ecos[507] = { cost = 400, costComplete = true, quantity = 1,
+    reagents = { { itemID = 11, kind = 'ah' }, { itemID = 12, kind = 'vendor' } } }
+function CraftProfit:GetReagentCost(itemID) return self.buy[itemID], self.kinds[itemID] or 'ah' end""")
+price, age = P.GetItemPrice(6)
+check("CraftProfit: vendor price has no age", price == 800 and age is None, (price, age))
+price, age = P.GetItemPrice(7)
+check("CraftProfit: vendor reagent doesn't age a craft", price == 400 and abs(age - 1) < 1e-9, (price, age))
+
+# CraftProfit's own ReagentCostCrafted decides when it has it; the age still comes from the recipe's reagents.
+lua.execute("""CraftProfit.Calc.ReagentCostCrafted = function(_, itemID)
+    if itemID == 1 then return 2500, 'craft', 501 end
+    if itemID == 2 then return 1200, 'ah' end
+    if itemID == 6 then return 800, 'vendor' end
+end""")
+price, age = P.GetItemPrice(1)
+check("CraftProfit: ReagentCostCrafted's craft price, aged by the oldest reagent", price == 2500 and abs(age - 3) < 1e-9,
+      (price, age))
+price, age = P.GetItemPrice(2)
+check("CraftProfit: ReagentCostCrafted's buy price, aged like its AH price", price == 1200 and abs(age - 2) < 1e-9,
+      (price, age))
+check("CraftProfit: ReagentCostCrafted's vendor price, no age", P.GetItemPrice(6)[1] is None)
+check("CraftProfit: ReagentCostCrafted without a price gives none", P.GetItemPrice(5) is None)
+lua.execute("CraftProfit.Calc.ReagentCostCrafted = function() error('x') end")
+check("CraftProfit: ReagentCostCrafted failing falls back", P.GetItemPrice(1)[0] == 3000, P.GetItemPrice(1))
+lua.execute("CraftProfit.Calc.ReagentCostCrafted = nil")
+
 lua.execute("""CraftProfit.Sources.Resolve = function() return { key = 'auctionator' } end
 Auctionator = { SavedState = { TimeOfLastBrowseScan = 1600000000 } }""")
 check("CraftProfit on Auctionator: Auctionator's last scan", P.LastFullScan() == 1600000000)

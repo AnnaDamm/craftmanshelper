@@ -1109,8 +1109,8 @@ local function PriceSourceText()
     elseif key == "CRAFTPROFIT" then
         local t = P.LastFullScan()
         return C(COLOR.dim, "Prices from CraftProfit (what crafting costs when you know the recipe and that's " ..
-            "cheaper, else its Auction House price). " ..
-            (t and ("Last Auction House scan: " .. Ago(time() - t) .. ".") or ""))
+            "cheaper, else its Auction House price)." ..
+            (t and (" Last Auction House scan: " .. Ago(time() - t) .. ".") or ""))
     elseif key == "SCAN" then
         return C(COLOR.dim, "Prices from your searches in the Auction House's Craftman's tab.")
     end
